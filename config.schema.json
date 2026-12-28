@@ -1,0 +1,67 @@
+{
+  "pluginAlias": "Imou",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Add one entry per camera. The safety code is on the camera's label. See the [setup guide](https://github.com/viguza/homebridge-imou#setup).",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": { "title": "Name", "type": "string", "default": "Imou", "required": true },
+      "cameras": {
+        "title": "Cameras",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "title": "Camera",
+          "properties": {
+            "name": {
+              "title": "Name", "type": "string", "required": true,
+              "description": "Shown in the Home app. Must be unique. Changing it later adds the camera to Home again as a new one."
+            },
+            "ip": { "title": "IP address", "type": "string", "placeholder": "192.168.1.50", "required": true },
+            "code": {
+              "title": "Safety code", "type": "string", "required": true,
+              "description": "From the camera's label. Uppercase and lowercase matter. If you set a device password in Imou Life, try that one if the code fails."
+            },
+            "batteryPowered": {
+              "title": "Runs on battery", "type": "boolean", "default": false,
+              "description": "Connects only while you're watching. Live view takes longer to start, but the battery isn't drained."
+            },
+            "username": { "title": "User name", "type": "string", "placeholder": "admin" },
+            "port": { "title": "RTSP port", "type": "integer", "placeholder": "554", "minimum": 1, "maximum": 65535 },
+            "channel": {
+              "title": "Channel", "type": "integer", "placeholder": "1", "minimum": 1,
+              "description": "Only for recorders and cameras with more than one lens."
+            },
+            "stream": {
+              "title": "Video quality", "type": "string", "default": "main",
+              "oneOf": [
+                { "title": "Full quality", "enum": ["main"] },
+                { "title": "Low resolution (for weak Wi-Fi or a slow computer)", "enum": ["sub"] }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "layout": [
+    "name",
+    {
+      "key": "cameras",
+      "type": "array",
+      "items": [
+        "cameras[].name",
+        "cameras[].ip",
+        "cameras[].code",
+        "cameras[].batteryPowered",
+        {
+          "type": "fieldset",
+          "title": "Advanced",
+          "expandable": true,
+          "items": ["cameras[].stream", "cameras[].username", "cameras[].port", "cameras[].channel"]
+        }
+      ]
+    }
+  ]
+}
