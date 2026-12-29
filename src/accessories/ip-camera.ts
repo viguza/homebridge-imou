@@ -3,7 +3,7 @@ import {
   type CameraControllerOptions, type PlatformAccessory,
 } from 'homebridge';
 import { StreamingDelegate } from '../utils/streaming-delegate.js';
-import { StreamBuffer } from '../utils/stream-buffer.js';
+import { HksvPrebuffer } from '../utils/hksv-prebuffer.js';
 import { CameraAddress } from '../utils/camera-address.js';
 import type { ImouPlatform } from '../platform.js';
 import type { Camera } from '../types/config.js';
@@ -14,7 +14,7 @@ import type { Camera } from '../types/config.js';
  */
 export class IPCamera {
   private readonly streamingDelegate: StreamingDelegate;
-  private readonly streamBuffer?: StreamBuffer;
+  private readonly streamBuffer?: HksvPrebuffer;
 
   constructor(
     private readonly platform: ImouPlatform,
@@ -36,9 +36,16 @@ export class IPCamera {
       }
     });
 
-    // A permanent connection would drain a battery.
-    this.streamBuffer = camera.batteryPowered ? undefined : new StreamBuffer(address, camera.name, this.platform.log);
-    this.streamBuffer?.start();
+    // A permanent connection would drain a battery, so only plug-in cameras keep one open.
+    // One connection per camera, shared by live view and snapshots.
+    const alwaysOn = !camera.batteryPowered;
+    const streamBuffer = alwaysOn
+      ? new HksvPrebuffer(() => address.getUrl(), camera.name, this.platform.log, alwaysOn, () => address.recheck())
+      : undefined;
+    this.streamBuffer = streamBuffer;
+    streamBuffer?.start().catch((error) => {
+      this.platform.log.error(`Failed to start the stream buffer for ${camera.name}:`, error);
+    });
 
     // Create streaming delegate
     const streamingDelegate = new StreamingDelegate(this.platform.api.hap, camera.name, address, this.platform.log, this.streamBuffer);
@@ -90,7 +97,7 @@ export class IPCamera {
   /** Closes everything the camera keeps open. */
   stop(): void {
     this.streamingDelegate.stop();
-    this.streamBuffer?.stop();
+    this.streamBuffer?.close();
   }
 
   /**

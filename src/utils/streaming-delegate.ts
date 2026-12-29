@@ -18,7 +18,7 @@ import type { CameraAddress } from './camera-address.js';
 import { cameraInput, canEncodeAudio, LiveView, probeStream, takePicture, type StreamInfo } from './ffmpeg.js';
 import { h264LevelName, h264ProfileName } from './h264.js';
 import { reservePort } from './rtp.js';
-import type { StreamBuffer } from './stream-buffer.js';
+import type { HksvPrebuffer } from './hksv-prebuffer.js';
 
 /** Where HomeKit wants the video or the sound of a live view, and how to encrypt it. */
 interface Target {
@@ -57,7 +57,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
     private readonly name: string,
     private readonly address: CameraAddress,
     private readonly log: Logging,
-    private readonly buffer?: StreamBuffer,
+    private readonly buffer?: HksvPrebuffer,
   ) {}
 
   /** Ends every live view. */
@@ -82,7 +82,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
 
   private async takeSnapshot(width: number, height: number): Promise<Buffer> {
     await this.buffer?.waitUntilReady();
-    const keyframe = this.buffer?.getKeyframe();
+    const keyframe = this.buffer?.getLatestKeyframe();
     if (keyframe) {
       return takePicture(keyframe, width, height);
     }
@@ -140,7 +140,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
   }
 
   private async startStream({ sessionID, video, audio }: StartStreamRequest, callback: StreamRequestCallback): Promise<void> {
-    const buffered = await this.buffer?.getInput() ?? null;
+    const buffered = await this.buffer?.getInput(0) ?? null;
     const [info, audioEncoder] = await Promise.all([this.getStreamInfo(), canEncodeAudio()]);
     const input = buffered ?? cameraInput(await this.address.getUrl(), 10);
     const session = this.sessions.get(sessionID);
@@ -176,8 +176,8 @@ export class StreamingDelegate implements CameraStreamingDelegate {
 
   /** What the camera sends. The buffer knows; otherwise it's looked up once and remembered. */
   private async getStreamInfo(): Promise<StreamInfo> {
-    if (this.buffer?.info) {
-      return this.buffer.info;
+    if (this.buffer?.videoCodec) {
+      return { videoCodec: this.buffer.videoCodec, hasAudio: this.buffer.hasAudio ?? false };
     }
     if (!this.probed) {
       this.probed = await this.connect(probeStream);

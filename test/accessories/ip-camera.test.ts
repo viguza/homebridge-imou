@@ -4,10 +4,10 @@ jest.mock('homebridge', () => ({
   AudioStreamingSamplerate: { KHZ_16: 16 },
   StreamRequestTypes: { START: 'start', STOP: 'stop' },
 }));
-const buffers: Array<{ start: jest.Mock; stop: jest.Mock }> = [];
-jest.mock('../../src/utils/stream-buffer.js', () => ({
-  StreamBuffer: jest.fn().mockImplementation(() => {
-    const buffer = { start: jest.fn(), stop: jest.fn() };
+const buffers: Array<{ start: jest.Mock; close: jest.Mock }> = [];
+jest.mock('../../src/utils/hksv-prebuffer.js', () => ({
+  HksvPrebuffer: jest.fn().mockImplementation(() => {
+    const buffer = { start: jest.fn(async () => undefined), close: jest.fn() };
     buffers.push(buffer);
     return buffer;
   }),
@@ -79,5 +79,5 @@ test('keeps a plug-in camera connected, but not a battery one', () => {
 test('closes the connection when stopped', () => {
   const ipCamera = configure(newCamera());
   ipCamera.stop();
-  expect(buffers[0].stop).toHaveBeenCalled();
+  expect(buffers[0].close).toHaveBeenCalled();
 });
