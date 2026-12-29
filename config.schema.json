@@ -42,6 +42,12 @@
               "type": "string",
               "required": true
             },
+            "dualCamera": {
+              "title": "Dual Camera",
+              "description": "Enable this if your device has two lenses (e.g., IPC-S7X). This will create separate accessories for each camera lens.",
+              "type": "boolean",
+              "default": false
+            },
             "ip": {
               "title": "IP Address",
               "description": "Leave it empty unless the log says the camera can't be found, for example because it's on another network.",
@@ -68,6 +74,7 @@
         "cameras[].serial",
         "cameras[].username",
         "cameras[].code",
+        "cameras[].dualCamera",
         {
           "type": "fieldset",
           "title": "Advanced",

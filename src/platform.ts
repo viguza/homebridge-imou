@@ -8,6 +8,9 @@ import { getRtspUrl } from './utils/rtsp-url.js';
 
 const LABELS = { serial: 'serial number', code: 'safety code' };
 
+/** Each lens of a dual camera is named like in homebridge-ezviz: "Garage - Camera 2". */
+const lensName = (name: string, lens?: number) => lens ? `${name} - Camera ${lens}` : name;
+
 /**
  * Imou Platform for Homebridge
  * Finds each configured camera on the local network and manages its accessory
@@ -50,20 +53,22 @@ export class ImouPlatform implements DynamicPlatformPlugin {
       const serial = this.readSerial(config);
       const label = config?.deviceName?.trim() || serial || `number ${index + 1}`;
       unidentified ||= !serial;
-      // ":1" is the camera's first channel, kept so cameras added before keep their room in Home.
-      const uuid = this.api.hap.uuid.generate(`imou:${serial}:1`);
-      if (serial && inConfig.has(uuid)) {
+      // One accessory per lens, named after its channel. A camera with one lens is ":1", so turning
+      // dualCamera on or off keeps the first lens, and its room in Home.
+      const lenses = config?.dualCamera === true ? [1, 2] : [1];
+      const uuids = lenses.map((lens) => this.api.hap.uuid.generate(`imou:${serial}:${lens}`));
+      if (serial && inConfig.has(uuids[0])) {
         this.log.error(`Camera ${label} skipped: another one has the same serial number`);
         continue;
       }
       // Before checking the rest, so a typo doesn't remove the camera and its room from Home.
-      inConfig.add(uuid);
+      uuids.forEach((uuid) => inConfig.add(uuid));
       const error = this.cameraConfigErrors(config ?? {});
       if (error) {
         this.log.error(`Camera ${label} skipped: ${error}`);
         continue;
       }
-      void this.setUpCamera(uuid, this.readCamera(config));
+      lenses.forEach((lens, i) => void this.setUpCamera(uuids[i], this.readCamera(config, lenses.length > 1 ? lens : undefined)));
     }
 
     const removed = [...this.accessories.values()].filter((accessory) => !inConfig.has(accessory.UUID));
@@ -84,7 +89,7 @@ export class ImouPlatform implements DynamicPlatformPlugin {
     if (!camera.name) {
       // Without a name from the user, the camera is named after its model, like in the Imou Life app.
       const found = await this.discovery.find(camera.serial).catch(() => undefined);
-      camera = { ...camera, name: found?.model ? `Imou ${found.model}` : `Imou ${camera.serial}` };
+      camera = { ...camera, name: lensName(found?.model ? `Imou ${found.model}` : `Imou ${camera.serial}`, camera.lens) };
     }
     const accessory = new this.api.platformAccessory(camera.name, uuid, this.api.hap.Categories.IP_CAMERA);
     this.cameras.push(new IPCamera(this, accessory, camera));
@@ -113,13 +118,15 @@ export class ImouPlatform implements DynamicPlatformPlugin {
     return '';
   }
 
-  /** A camera's settings with their defaults filled in. Only for settings without errors. */
-  readCamera(camera: CameraConfig): Camera {
+  /** A camera's settings with their defaults filled in, for one lens of a dual camera if given. Only for settings without errors. */
+  readCamera(camera: CameraConfig, lens?: number): Camera {
+    const name = camera.deviceName?.trim();
     return {
-      name: camera.deviceName?.trim() ?? '',
+      name: name ? lensName(name, lens) : '',
       serial: this.readSerial(camera),
+      lens,
       ip: camera.ip?.trim() || undefined,
-      urlAt: (ip) => getRtspUrl(camera, ip),
+      urlAt: (ip) => getRtspUrl(camera, ip, lens),
       batteryPowered: camera.batteryPowered === true,
     };
   }

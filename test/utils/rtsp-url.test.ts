@@ -8,6 +8,10 @@ describe('getRtspUrl', () => {
     expect(urlOf({})).toBe('rtsp://admin:L2AB34CD@192.168.1.50:554/cam/realmonitor?channel=1&subtype=0');
   });
 
+  test('uses the lens of a dual camera', () => {
+    expect(getRtspUrl(base, '192.168.1.50', 2)).toBe('rtsp://admin:L2AB34CD@192.168.1.50:554/cam/realmonitor?channel=2&subtype=0');
+  });
+
   test('uses the username', () => {
     expect(urlOf({ username: 'me' })).toBe('rtsp://me:L2AB34CD@192.168.1.50:554/cam/realmonitor?channel=1&subtype=0');
   });

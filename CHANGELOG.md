@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Cameras are set up with their serial number, username and safety code, like in homebridge-ezviz, and found on the local network
 - `deviceName` is optional: a camera without one is named after its model
+- `dualCamera`, to add each lens of a camera with two lenses as its own camera, like in homebridge-ezviz
 - `ip`, under Advanced, for a camera that can't be found on the network
 - Live view with sound, and snapshots, over the camera's local RTSP stream
 - A stream buffer that keeps plug-in cameras connected, so live view and snapshots start from a picture already in memory
