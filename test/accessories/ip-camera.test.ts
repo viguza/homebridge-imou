@@ -1,0 +1,83 @@
+// HAP-NodeJS is ESM-only, and no real connection to a camera is needed here.
+jest.mock('homebridge', () => ({
+  AudioStreamingCodecType: { AAC_ELD: 'AAC-eld' },
+  AudioStreamingSamplerate: { KHZ_16: 16 },
+  StreamRequestTypes: { START: 'start', STOP: 'stop' },
+}));
+const buffers: Array<{ start: jest.Mock; stop: jest.Mock }> = [];
+jest.mock('../../src/utils/stream-buffer.js', () => ({
+  StreamBuffer: jest.fn().mockImplementation(() => {
+    const buffer = { start: jest.fn(), stop: jest.fn() };
+    buffers.push(buffer);
+    return buffer;
+  }),
+}));
+const addresses: Array<{ known?: string; onFound: (found: { ip: string; model?: string }) => void }> = [];
+jest.mock('../../src/utils/camera-address.js', () => ({
+  CameraAddress: jest.fn().mockImplementation((_camera, _discovery, _log, known, onFound) => {
+    addresses.push({ known, onFound });
+    return {};
+  }),
+}));
+
+import type { ImouPlatform } from '../../src/platform.js';
+import type { Camera } from '../../src/types/config.js';
+import { IPCamera } from '../../src/accessories/ip-camera.js';
+import { FakeAccessory, FakeCameraController, makeFakePlatform } from '../test-utils/fake-hap.js';
+
+const camera: Camera = {
+  name: 'Garage', serial: 'ABC1234567', channel: 1, batteryPowered: false, urlAt: (ip) => `rtsp://${ip}`,
+};
+
+function configure(accessory: FakeAccessory, settings: Partial<Camera> = {}): IPCamera {
+  return new IPCamera(makeFakePlatform() as unknown as ImouPlatform, accessory as never, { ...camera, ...settings });
+}
+
+const newCamera = (context: Record<string, unknown> = {}) => Object.assign(new FakeAccessory('Garage'), { context });
+const information = (accessory: FakeAccessory) => accessory.getService('AccessoryInformation')!;
+
+beforeEach(() => {
+  buffers.length = 0;
+  addresses.length = 0;
+});
+
+test('describes the camera to HomeKit', () => {
+  const accessory = newCamera();
+  configure(accessory);
+
+  expect(information(accessory).values).toEqual({ Manufacturer: 'Imou', Model: 'Camera', SerialNumber: 'ABC1234567' });
+  expect(accessory.controller).toBeInstanceOf(FakeCameraController);
+});
+
+test('shows the model saved from the last run', () => {
+  const accessory = newCamera({ model: 'IPC-A42P' });
+  configure(accessory);
+
+  expect(information(accessory).values.Model).toBe('IPC-A42P');
+});
+
+test('remembers where the camera was found, and its model', () => {
+  const accessory = newCamera({ ip: '10.0.0.1' });
+  configure(accessory);
+  expect(addresses[0].known).toBe('10.0.0.1');
+
+  addresses[0].onFound({ ip: '10.0.0.2', model: 'IPC-F42' });
+  expect(accessory.context).toEqual({ ip: '10.0.0.2', model: 'IPC-F42' });
+  expect(information(accessory).updates).toContainEqual(['Model', 'IPC-F42']);
+});
+
+test('keeps a plug-in camera connected, but not a battery one', () => {
+  configure(newCamera());
+  expect(buffers).toHaveLength(1);
+  expect(buffers[0].start).toHaveBeenCalled();
+
+  buffers.length = 0;
+  configure(newCamera(), { batteryPowered: true });
+  expect(buffers).toHaveLength(0);
+});
+
+test('closes the connection when stopped', () => {
+  const ipCamera = configure(newCamera());
+  ipCamera.stop();
+  expect(buffers[0].stop).toHaveBeenCalled();
+});

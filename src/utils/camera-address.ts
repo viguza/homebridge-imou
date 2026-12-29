@@ -1,5 +1,5 @@
 import type { Logging } from 'homebridge';
-import type { Camera } from '../config.js';
+import type { Camera } from '../types/config.js';
 import type { Discovery, FoundCamera } from './discovery.js';
 
 /** Knows a camera's current address, and looks for it again when the camera stops responding there. */

@@ -1,16 +1,16 @@
 const cameras: { name: string }[] = [];
-jest.mock('../src/camera.js', () => ({
-  ImouCamera: class {
-    constructor(_api: unknown, _log: unknown, _accessory: unknown, camera: { name: string }) {
+jest.mock('../../src/accessories/ip-camera.js', () => ({
+  IPCamera: class {
+    constructor(_platform: unknown, _accessory: unknown, camera: { name: string }) {
       cameras.push(camera);
     }
 
     stop() {}
   },
 }));
-jest.mock('../src/utils/ffmpeg.js', () => ({ checkFfmpegAvailability: jest.fn(async () => undefined) }));
+jest.mock('../../src/utils/ffmpeg.js', () => ({ checkFfmpegAvailability: jest.fn(async () => undefined) }));
 
-import { ImouPlatform } from '../src/platform.js';
+import { ImouPlatform } from '../../src/platform.js';
 
 const serialOf = (name: string) => `SERIAL${name.toUpperCase()}`;
 const camera = (name: string, other: object = {}) => ({ name, serial: serialOf(name), code: 'L2AB34CD', ...other });
@@ -22,7 +22,7 @@ function launch(config: object, cachedNames: string[] = []) {
     on: (event: string, handler: () => void) => {
       handlers[event] = handler;
     },
-    hap: { uuid: { generate: (id: string) => id }, Categories: { IP_CAMERA: 17 } },
+    hap: { Service: {}, Characteristic: {}, uuid: { generate: (id: string) => id }, Categories: { IP_CAMERA: 17 } },
     platformAccessory: class {
       constructor(public displayName: string, public UUID: string) {}
     },
