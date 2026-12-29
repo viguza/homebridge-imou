@@ -94,9 +94,8 @@ export class IPCamera {
     accessory.configureController(cameraController);
   }
 
-  /** Closes everything the camera keeps open. */
+  /** Closes everything the camera keeps open, for one that is being removed. */
   stop(): void {
-    this.streamingDelegate.stop();
     this.streamBuffer?.close();
   }
 

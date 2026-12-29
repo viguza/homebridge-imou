@@ -1,50 +1,95 @@
-import { spawn, type ChildProcess } from 'child_process';
+import { ChildProcess, spawn } from 'child_process';
+import { Logging, StreamRequestCallback } from 'homebridge';
+import { StreamingDelegate } from './streaming-delegate.js';
+import { Readable, Writable } from 'stream';
 import pathToFfmpeg from 'ffmpeg-for-homebridge';
-import type { Logging } from 'homebridge';
 import { run } from './run.js';
 import { redactCredentials } from './sanitize.js';
 
-/** The bundled ffmpeg, or the system's when npm skipped the script that downloads it. */
-export const FFMPEG = (pathToFfmpeg as unknown as string | undefined) || 'ffmpeg';
-
-// HomeKit gives up on slower snapshots.
-const SNAPSHOT_TIMEOUT_MS = 8_000;
-const PROBE_TIMEOUT_MS = 8_000;
-const START_TIMEOUT_MS = 3_000;
-const KILL_TIMEOUT_MS = 5_000;
-
-// ffmpeg's defaults spend seconds studying the stream, whose format RTSP already
-// announces. Much smaller values stop some streams from starting at all.
-const QUICK_ANALYSIS = ['-probesize', '32768', '-analyzeduration', '500000'];
-
-/** Arguments to read from a camera, giving up after `timeoutSeconds` of silence. */
-export function cameraInput(url: string, timeoutSeconds: number): string[] {
-  // TCP, since UDP loses packets on Wi-Fi.
-  return ['-rtsp_transport', 'tcp', '-timeout', `${timeoutSeconds * 1_000_000}`, ...QUICK_ANALYSIS, '-i', url];
+export async function getCodecsOutput(ffmpegPath: string): Promise<string> {
+  const output = await run(ffmpegPath, ['-codecs']);
+  return output.stdout.toString();
 }
 
-/** Arguments to read the stream buffer's mp4 from `source`. */
-export function bufferInput(source: string): string[] {
-  return [...QUICK_ANALYSIS, '-f', 'mp4', '-i', source];
-}
-
-/** Explains at startup what to do about a missing ffmpeg, instead of failing later. */
-export async function checkFfmpegAvailability(log: Logging): Promise<void> {
-  const codecs = await run(FFMPEG, ['-hide_banner', '-codecs']).catch(() => null);
-  if (!codecs) {
-    log.error('ffmpeg is missing, so cameras won\'t work. Reinstall the plugin allowing its install script ' +
-      '(npm install @viguza/homebridge-imou --allow-scripts=ffmpeg-for-homebridge), or install ffmpeg on this system.');
-  } else if (!codecs.stdout.includes('libfdk_aac')) {
-    log.warn('This ffmpeg doesn\'t include libfdk_aac, so live view will have no sound.');
+export async function isFfmpegInstalled(ffmpegPath: string): Promise<boolean> {
+  try {
+    await run(ffmpegPath, ['-codecs']);
+    return true;
+  } catch (_) {
+    return false;
   }
 }
 
-let fdkAac: Promise<boolean> | undefined;
+/**
+ * ffmpeg-for-homebridge downloads its binary in an npm install script, which newer npm
+ * versions skip unless the install is approved. Without it, every camera feature fails
+ * with low-level errors, so explain the fallback (or the fix) once at startup instead.
+ */
+export async function checkFfmpegAvailability(
+  log: Logging,
+  bundledPath: string | null = (pathToFfmpeg as unknown as string | undefined) ?? null,
+): Promise<void> {
+  if (bundledPath) {
+    return;
+  }
+  const missing = 'The bundled ffmpeg from ffmpeg-for-homebridge is missing (npm may have skipped its install script)';
+  const fix = 'To get the bundled ffmpeg, reinstall the plugin with install scripts allowed ' +
+    '(npm install @viguza/homebridge-imou --allow-scripts=ffmpeg-for-homebridge), ' +
+    'or install ffmpeg on this system.';
+  if (await isFfmpegInstalled('ffmpeg')) {
+    log.warn(`${missing}, so the system ffmpeg is being used. ${fix}`);
+  } else {
+    log.error(`${missing} and there is no ffmpeg on this system. Live view and snapshots will not work. ${fix}`);
+  }
+}
 
-/** Whether ffmpeg can encode the only sound format HomeKit's live view is offered. */
-export function canEncodeAudio(): Promise<boolean> {
-  fdkAac ??= run(FFMPEG, ['-hide_banner', '-codecs']).then(({ stdout }) => stdout.includes('libfdk_aac'), () => false);
-  return fdkAac;
+// HomeKit abandons a snapshot request that takes too long and retries it, so an
+// unbounded ffmpeg grab (e.g. a flaky RTSP connection that hangs) can leave a stale
+// attempt to eventually resolve alongside a fresher retry, delivering the image twice.
+const SNAPSHOT_TIMEOUT_MS = 8_000;
+
+export async function getSnapshot(url: string, customFfmpeg?: string): Promise<Buffer> {
+  const command = [
+    // TCP avoids the packet loss/corruption UDP RTSP suffers on WiFi cameras (see
+    // streaming-delegate.ts's live-view command for the same fix). -timeout bounds the
+    // RTSP socket I/O itself (5s, in microseconds) so a dead/unreachable camera fails
+    // with an ffmpeg error well before SNAPSHOT_TIMEOUT_MS hard-kills it.
+    '-rtsp_transport', 'tcp',
+    '-timeout', '5000000',
+    // Same trimmed analysis as live view. ffmpeg's defaults spend around two seconds
+    // measuring the stream before decoding the one frame needed here.
+    '-probesize', '32768',
+    '-analyzeduration', '500000',
+    '-i', url,
+    '-map', '0:v:0',
+    '-vframes', '1',
+    '-f', 'mjpeg',
+    '-',
+  ];
+  const videoProcessor = customFfmpeg || pathToFfmpeg as unknown as string || 'ffmpeg';
+  const ff = await run(videoProcessor, command, { timeout: SNAPSHOT_TIMEOUT_MS });
+  return ff.stdout;
+}
+
+/** Decodes a buffered keyframe to a JPEG no larger than HomeKit asked for. */
+export async function decodeKeyframe(keyframe: Buffer, width: number, height: number, customFfmpeg?: string): Promise<Buffer> {
+  const command = [
+    '-probesize', '32768',
+    '-analyzeduration', '500000',
+    '-f', 'mp4',
+    '-i', 'pipe:0',
+    '-map', '0:v:0',
+    '-vframes', '1',
+    '-vf', `scale=w='min(iw,${width})':h='min(ih,${height})':force_original_aspect_ratio=decrease:force_divisible_by=2`,
+    '-f', 'mjpeg',
+    '-',
+  ];
+  const videoProcessor = customFfmpeg || pathToFfmpeg as unknown as string || 'ffmpeg';
+  const ff = await run(videoProcessor, command, { input: keyframe, timeout: SNAPSHOT_TIMEOUT_MS });
+  if (!ff.stdout.length) {
+    throw new Error('ffmpeg decoded no picture');
+  }
+  return ff.stdout;
 }
 
 /** The last line of ffmpeg's output that says something, skipping its progress line. */
@@ -52,7 +97,10 @@ export function lastLine(output: string): string {
   return output.split(/[\r\n]+/).filter((line) => line.trim() && !line.includes('speed=')).pop()?.trim() ?? '';
 }
 
-/** Adds what to check to the errors people are most likely to run into. */
+/**
+ * Adds what to check to the errors people are most likely to run into. Imou has no cloud
+ * to report a wrong safety code or a camera that's off, so ffmpeg's errors are all there is.
+ */
 export function explain(reason: string): string {
   if (/401|unauthorized/i.test(reason)) {
     return 'the camera rejected the safety code. Check it in the plugin settings, including uppercase and lowercase';
@@ -66,110 +114,202 @@ export function explain(reason: string): string {
   return reason;
 }
 
-export interface StreamInfo {
-  videoCodec: string | null;
-  hasAudio: boolean;
+/**
+ * Pulls the first video stream's codec out of ffmpeg's input summary, e.g. `hevc` from
+ * "Stream #0:0: Video: hevc (Main), yuvj420p(pc, bt709), 2880x1620". Null if absent.
+ */
+export function parseVideoCodec(ffmpegOutput: string): string | null {
+  const match = ffmpegOutput.match(/Stream #\d+:\d+\S*: Video: (\w+)/);
+  return match ? match[1].toLowerCase() : null;
 }
 
-/** Reads the formats out of ffmpeg's summary, e.g. "Stream #0:0: Video: hevc (Main), ...". */
-export function parseStreamInfo(output: string): StreamInfo {
-  return {
-    videoCodec: output.match(/Stream #\d+:\d+\S*: Video: (\w+)/)?.[1].toLowerCase() ?? null,
-    hasAudio: /Stream #\d+:\d+\S*: Audio: /.test(output),
-  };
+const PROBE_TIMEOUT_MS = 8_000;
+
+/** ffmpeg input args for black video, in real time. */
+export function blackInput(width: number, height: number, fps: number): string[] {
+  return ['-re', '-f', 'lavfi', '-i', `color=black:size=${width}x${height}:rate=${fps}`];
 }
 
-/** Connects to the camera just long enough to learn what it sends. Fails if there's no video. */
-export async function probeStream(url: string): Promise<StreamInfo> {
-  // Without an output ffmpeg prints the summary and then fails, as expected.
-  const args = ['-hide_banner', ...cameraInput(url, 5)];
-  const { stderr } = await run(FFMPEG, args, { allowFailure: true, timeout: PROBE_TIMEOUT_MS });
-  const info = parseStreamInfo(stderr);
-  if (!info.videoCodec) {
-    throw new Error(explain(redactCredentials(lastLine(stderr)) || 'the camera isn\'t responding'));
-  }
-  return info;
+/** A black JPEG, shown for a camera that is asleep. */
+export async function blackPicture(width: number, height: number, customFfmpeg?: string): Promise<Buffer> {
+  const command = [...blackInput(width, height, 1), '-frames:v', '1', '-f', 'mjpeg', '-'];
+  const videoProcessor = customFfmpeg || pathToFfmpeg as unknown as string || 'ffmpeg';
+  return (await run(videoProcessor, command, { timeout: SNAPSHOT_TIMEOUT_MS })).stdout;
 }
 
-/** Takes a JPEG no larger than requested, from the camera or from a buffered keyframe. */
-export async function takePicture(source: string | Buffer, width: number, height: number): Promise<Buffer> {
-  const buffered = Buffer.isBuffer(source);
-  const args = [
-    '-hide_banner', '-loglevel', 'error',
-    ...(buffered ? bufferInput('pipe:0') : cameraInput(source, 5)),
-    '-map', '0:v:0',
-    '-frames:v', '1',
-    '-vf', `scale=w='min(iw,${width})':h='min(ih,${height})':force_original_aspect_ratio=decrease:force_divisible_by=2`,
-    '-f', 'mjpeg', '-',
+/**
+ * Opens the RTSP stream just long enough for ffmpeg to report its input, and returns the
+ * video codec (null if the camera couldn't be reached or reported no video) and whether
+ * there is sound. With no
+ * output given ffmpeg exits non-zero after printing the input summary, which is expected.
+ */
+export async function probeStream(url: string, customFfmpeg?: string): Promise<{ videoCodec: string | null; hasAudio: boolean }> {
+  const command = [
+    '-hide_banner',
+    '-rtsp_transport', 'tcp',
+    '-timeout', '5000000',
+    // Same trimmed analysis as live view: the codec is known from the RTSP SDP, so
+    // there's no need to sit through ffmpeg's multi-second default analysis.
+    '-probesize', '32768',
+    '-analyzeduration', '500000',
+    '-i', url,
   ];
-  const input = buffered ? source : undefined;
-  const { stdout, stderr } = await run(FFMPEG, args, { input, timeout: SNAPSHOT_TIMEOUT_MS, allowFailure: true });
-  if (!stdout.length) {
-    throw new Error(explain(redactCredentials(lastLine(stderr)) || 'the camera isn\'t responding'));
-  }
-  return stdout;
+  const videoProcessor = customFfmpeg || pathToFfmpeg as unknown as string || 'ffmpeg';
+  const result = await run(videoProcessor, command, { allowFailure: true, timeout: PROBE_TIMEOUT_MS });
+  return { videoCodec: parseVideoCodec(result.stderr), hasAudio: /Stream #\d+:\d+\S*: Audio: /.test(result.stderr) };
 }
 
-/** The ffmpeg behind one live view. */
-export class LiveView {
-  private readonly process: ChildProcess;
-  private stopping = false;
+export class FfmpegProcess {
+  private ff: ChildProcess | undefined;
+  private killTimeout?: NodeJS.Timeout;
+  private startTimeout?: NodeJS.Timeout;
 
-  /**
-   * @param onStart - called once, when video starts flowing or it has failed to
-   * @param onEnd - called if it ends without having been asked to
-   */
-  constructor(args: string[], name: string, log: Logging, onStart: (error?: Error) => void, onEnd: () => void) {
-    log.debug(`${name} live view: ffmpeg ${redactCredentials(args.join(' '))}`);
-    this.process = spawn(FFMPEG, args, { stdio: ['ignore', 'ignore', 'pipe'] });
-
+  constructor(
+    title: string,
+    command: Array<string>,
+    log: Logging,
+    callback: StreamRequestCallback | undefined,
+    delegate: StreamingDelegate,
+    sessionId: string,
+    ffmpegDebugOutput: boolean,
+    customFfmpeg?: string,
+  ) {
     let started = false;
-    let timer: NodeJS.Timeout | undefined = undefined;
-    const start = (error?: Error) => {
-      if (!started) {
-        started = true;
-        clearTimeout(timer);
-        onStart(error);
-      }
-    };
-    timer = setTimeout(() => start(), START_TIMEOUT_MS);
+    let startedCallback = false;
+    const controller = delegate.controller;
+    const cmdOutput = `${title} command: ffmpeg ${redactCredentials(command.join(' '))}`;
+    if (ffmpegDebugOutput) {
+      log.info(cmdOutput);
+    } else {
+      log.debug(cmdOutput);
+    }
 
-    // Otherwise a live view open while Homebridge stops keeps the camera connected.
-    const killOnExit = () => this.process.kill('SIGKILL');
-    process.once('exit', killOnExit);
+    const videoProcessor = customFfmpeg || pathToFfmpeg as unknown as string || 'ffmpeg';
+    let lastOutput = '';
+    try {
+      const ff = spawn(videoProcessor, command, { env: process.env });
+      this.ff = ff;
+      // Otherwise a live view open while Homebridge stops keeps the camera connected.
+      const killOnExit = () => ff.kill('SIGTERM');
+      process.once('exit', killOnExit);
+      ff.once('close', () => process.off('exit', killOnExit));
+      // Writing to an ffmpeg that has just ended is not worth crashing over.
+      ff.stdin?.on('error', () => undefined);
 
-    let output = '';
-    this.process.stderr!.on('data', (data) => {
-      const text = redactCredentials(String(data));
-      log.debug(`${name} live view: ${text.trim()}`);
-      output = (output + text).slice(-2_000);
-      // Printed once the outputs are open and video is about to flow.
-      if (/^Output #/m.test(output)) {
-        start();
-      }
-    });
+      this.startTimeout = setTimeout(() => {
+        if (!started && callback && !startedCallback) {
+          started = true;
+          startedCallback = true;
+          log.debug(`${title}: Stream start timeout reached, calling callback`);
+          callback();
+        }
+      }, 3000);
 
-    let ended = false;
-    const end = (error: Error) => {
-      if (ended) {
-        return;
+      this.ff.stderr?.on('data', (data) => {
+        // ffmpeg echoes its input URL (e.g. "Input #0, rtsp, from 'rtsp://user:pass@...'"
+        // and in connection errors), and this text feeds both the logs and the error
+        // passed to HomeKit's callback.
+        const output = redactCredentials(String(data));
+        lastOutput = `${title}: ${output}`;
+        if (ffmpegDebugOutput) {
+          log.info(lastOutput);
+        } else {
+          log.debug(lastOutput);
+        }
+
+        // "Output #0" is printed once the outputs are open and video is about to flow. Not
+        // just any "size=": errors quote the output URL, which has pkt_size= in it.
+        if (!started && /(^|\s)(Output #|(frame|fps|size)=)/.test(output)) {
+          started = true;
+          if (callback && !startedCallback) {
+            startedCallback = true;
+            if (this.startTimeout) {
+              clearTimeout(this.startTimeout);
+              this.startTimeout = undefined;
+            }
+            callback();
+          }
+        }
+      });
+
+      this.ff.stdout?.on('data', (data) => {
+        if (ffmpegDebugOutput) {
+          log.debug(`${title} stdout: ${String(data)}`);
+        }
+      });
+
+      this.ff.on('exit', (code, signal) => {
+        if (this.killTimeout) {
+          clearTimeout(this.killTimeout);
+          this.killTimeout = undefined;
+        }
+        if (this.startTimeout) {
+          clearTimeout(this.startTimeout);
+          this.startTimeout = undefined;
+        }
+
+        if (code !== null && code !== 0 && !signal) {
+          const lines = lastOutput.split('\n');
+          let output = '';
+          if (lines.length > 1) {
+            output = lines[lines.length - 2];
+            if (!output.includes('Exiting normally') && !output.includes('SIGTERM')) {
+              log.error(`${title} exited with error: ${output}`);
+            }
+          }
+
+          if (!started && callback && !startedCallback) {
+            startedCallback = true;
+            callback(new Error(output || 'FFmpeg process failed to start'));
+          }
+        }
+
+        delegate.stopStream(sessionId);
+        controller?.forceStopStreamingSession(sessionId);
+      });
+
+      this.ff.on('error', (error) => {
+        log.error(`${title} process error: ${error.message}`);
+        if (callback && !startedCallback) {
+          startedCallback = true;
+          callback(new Error(`FFmpeg process error: ${error.message}`));
+        }
+        delegate.stopStream(sessionId);
+        controller?.forceStopStreamingSession(sessionId);
+      });
+    } catch (error) {
+      log.error(`[${title}] Failed to start stream: ` + error);
+      if (callback && !startedCallback) {
+        startedCallback = true;
+        callback(new Error('ffmpeg process creation failed!'));
+        delegate.stopStream(sessionId);
       }
-      ended = true;
-      process.off('exit', killOnExit);
-      if (!this.stopping) {
-        log.error(`${name} live view stopped: ${error.message}`);
-        onEnd();
-      }
-      start(error);
-    };
-    this.process.on('error', end);
-    this.process.on('close', (code) => end(new Error(lastLine(output) || `ffmpeg exited with code ${code}`)));
+    }
   }
 
-  stop(): void {
-    this.stopping = true;
-    this.process.kill('SIGTERM');
-    const timer = setTimeout(() => this.process.kill('SIGKILL'), KILL_TIMEOUT_MS);
-    this.process.once('close', () => clearTimeout(timer));
+  public stop(): void {
+    if (!this.ff) {
+      return;
+    }
+
+    try {
+      this.ff.stdin?.end();
+      this.ff.kill('SIGTERM');
+
+      // Set a timeout to force kill if process doesn't terminate gracefully
+      this.killTimeout = setTimeout(() => {
+        this.ff?.kill('SIGKILL');
+      }, 5000);
+    } catch (error) {
+      // Process might already be dead, ignore the error
+    }
+  }
+
+  public getStdin(): Writable | null | undefined {
+    return this.ff?.stdin;
+  }
+
+  public getStdout(): Readable | null | undefined {
+    return this.ff?.stdout;
   }
 }

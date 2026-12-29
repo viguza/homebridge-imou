@@ -72,7 +72,7 @@ function readExact(readable: Readable, length: number): Promise<Buffer> {
  *
  * Doesn't handle the rare 64-bit extended-size variant (32-bit size field == 1,
  * with the real size in the next 8 bytes) — ffmpeg's fragmented-mp4 muxer never
- * emits it for the box types used here (ftyp/moov/moof/mdat), which all
+ * emits it for the box types HKSV cares about (ftyp/moov/moof/mdat), which all
  * comfortably fit a 32-bit length.
  */
 export async function* parseMp4Boxes(readable: Readable): AsyncGenerator<Mp4Box> {
