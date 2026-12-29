@@ -1,7 +1,5 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-
 const cameras: { name: string }[] = [];
-jest.unstable_mockModule('../src/camera.js', () => ({
+jest.mock('../src/camera.js', () => ({
   ImouCamera: class {
     constructor(_api: unknown, _log: unknown, _accessory: unknown, camera: { name: string }) {
       cameras.push(camera);
@@ -10,8 +8,9 @@ jest.unstable_mockModule('../src/camera.js', () => ({
     stop() {}
   },
 }));
-jest.unstable_mockModule('../src/utils/ffmpeg.js', () => ({ checkFfmpegAvailability: async () => undefined }));
-const { ImouPlatform } = await import('../src/platform.js');
+jest.mock('../src/utils/ffmpeg.js', () => ({ checkFfmpegAvailability: jest.fn(async () => undefined) }));
+
+import { ImouPlatform } from '../src/platform.js';
 
 const serialOf = (name: string) => `SERIAL${name.toUpperCase()}`;
 const camera = (name: string, other: object = {}) => ({ name, serial: serialOf(name), code: 'L2AB34CD', ...other });
