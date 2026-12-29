@@ -4,6 +4,8 @@ jest.mock('homebridge', () => ({
   AudioStreamingSamplerate: { KHZ_16: 16 },
   StreamRequestTypes: { START: 'start', STOP: 'stop' },
 }));
+// ffmpeg isn't run here.
+jest.mock('../../src/utils/run.js', () => ({ run: jest.fn(async () => ({ stdout: Buffer.alloc(0), stderr: '' })) }));
 const buffers: Array<{ start: jest.Mock; close: jest.Mock }> = [];
 jest.mock('../../src/utils/hksv-prebuffer.js', () => ({
   HksvPrebuffer: jest.fn().mockImplementation(() => {
@@ -16,7 +18,7 @@ const addresses: Array<{ known?: string; onFound: (found: { ip: string; model?: 
 jest.mock('../../src/utils/camera-address.js', () => ({
   CameraAddress: jest.fn().mockImplementation((_camera, _discovery, _log, known, onFound) => {
     addresses.push({ known, onFound });
-    return {};
+    return { getUrl: async () => 'rtsp://camera/', recheck: jest.fn() };
   }),
 }));
 
