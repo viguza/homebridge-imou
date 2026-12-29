@@ -1,240 +1,96 @@
-# Homebridge Imou Plugin
+<p align="center">
+  <img src="assets/banner.png" alt="homebridge-imou: your Imou cameras in the Apple Home app" width="100%">
+</p>
 
-A Homebridge plugin for integrating Imou cameras into Apple HomeKit. It finds your cameras on the local network by their serial number and shows them in the Home app, with no Imou account and no cloud.
+<p align="center">
+  <a href="https://www.npmjs.com/package/@viguza/homebridge-imou"><img src="https://img.shields.io/npm/v/%40viguza%2Fhomebridge-imou" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/@viguza/homebridge-imou"><img src="https://img.shields.io/npm/d18m/%40viguza%2Fhomebridge-imou" alt="npm downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/npm/l/%40viguza%2Fhomebridge-imou" alt="License"></a>
+</p>
 
-## Features
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/configuration.md">Configuration</a> ·
+  <a href="docs/troubleshooting.md">Troubleshooting</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-- 🏠 **HomeKit Integration**: Your Imou cameras in the Home app, with live view and snapshots
-- 📹 **Camera Support**: Live view with sound for Imou cameras (Wi-Fi and wired), straight from the camera over RTSP
-- ⚡ **Fast Live View**: Plug-in cameras stay connected, so live view and snapshots start from a picture already in memory
-- 🔋 **Battery Cameras**: Connect only while you're watching, so the battery isn't drained
-- 🔍 **Found by Serial Number**: No IP addresses to set up, even when the router gives a camera a new one
-- 🔒 **Local Only**: No Imou account to enter, and video never leaves your network
-- 🎯 **Easy Configuration**: Simple setup through Homebridge UI
+Imou cameras don't support Apple Home. This [Homebridge](https://homebridge.io/) plugin adds them to it, so you can watch them from the Home app and with Siri. It finds each camera on your network by its serial number, with no Imou account and no cloud.
 
-Motion alerts, HomeKit Secure Video and moving the camera aren't supported yet.
+## What you get
 
-## Supported Devices
+- 📹 **Live view and snapshots that open right away.** The plugin keeps a stream ready for each plug-in camera, so there's no wait for it to connect.
+- 🔊 **Sound.** Live view includes the camera's microphone.
+- 🔍 **Found by serial number.** No IP addresses to set up, even when the router gives a camera a new one.
+- 👀 **Dual-lens cameras.** Each lens appears as its own camera.
+- 🔋 **Battery cameras.** Connect only while you're watching, so the battery isn't drained.
+- 🔒 **Local only.** No Imou account to enter, and video never leaves your network.
 
-### Cameras
-- Imou IP cameras with RTSP support. Many plug-in models have it; battery ones often don't
-- Indoor and outdoor cameras
-- PTZ (Pan-Tilt-Zoom) cameras, for live view
-- Dual-lens cameras, with one camera in HomeKit per lens
+## Quick start
 
-Tested with an Imou IPC-S7X, which has two lenses. If you try it with another model, please [say how it went](https://github.com/viguza/homebridge-imou/issues).
+**You need** Homebridge 1.8 or newer (2.x included) and Node.js 22, 24 or 26. Homebridge has to be on the same network as your cameras.
 
-## Prerequisites
+**1. Prepare each camera**
 
-- [Homebridge](https://homebridge.io/) v1.8.0 or higher
-- Node.js v22, v24 or v26
-- Each camera's serial number and safety code, from its label
-- The cameras on the same network as Homebridge
+- Find its **serial number** (SN) and **safety code** on its label. They're also in the Imou Life app, in the camera's details.
+- If the camera has an **RTSP** or **ONVIF** switch in the Imou Life app, turn it on.
 
-## Installation
+**2. Install the plugin**
 
-### Method 1: Homebridge UI (Recommended)
-1. Open Homebridge UI
-2. Go to the "Plugins" tab
-3. Search for "Imou"
-4. Click "Install" on the `@viguza/homebridge-imou` plugin
+In the Homebridge UI, open **Plugins**, search for `imou` and install `@viguza/homebridge-imou`. Or from a terminal:
 
-### Method 2: Command Line
 ```bash
 npm install -g @viguza/homebridge-imou
 ```
 
-## Device Setup
+**3. Add your cameras**
 
-Before using the plugin, find these on each camera's label (they're also in the Imou Life app, in the camera's details):
+In the plugin's settings, add each camera with its serial number and safety code. Uppercase and lowercase matter in the safety code. Restart Homebridge, and your cameras will show up in the Home app.
 
-1. The **serial number** (SN)
-2. The **safety code**. Uppercase and lowercase matter
+Every setting is explained in [Configuration](docs/configuration.md).
 
-If the camera has an RTSP or ONVIF switch in the Imou Life app, turn it on.
+## Supported devices
 
-> **Note**: The plugin reads the camera's video over RTSP. Without it, you won't be able to view the camera feed in HomeKit.
+| | Live view and snapshots | Opens right away |
+|---|:---:|:---:|
+| Indoor and outdoor cameras | ✅ | ✅ |
+| Dual-lens cameras, such as the IPC-S7X | ✅ | ✅ |
+| Battery cameras | ✅ | — |
 
-## Configuration
+- For dual-lens cameras, turn on **Dual Camera** in the camera's settings. Each lens appears as its own camera.
+- For battery cameras, turn on **Battery Powered**, under Advanced.
+- Cameras must support **RTSP**. Without it there's no video, and many battery models don't have it.
+- Cameras that stream H.265 work too, but converting their video uses more CPU.
+- Motion alerts, HomeKit Secure Video, two-way audio and moving the camera aren't supported yet.
 
-### Basic Configuration
+Tested with an Imou IPC-S7X. If your model works, or doesn't, [let us know](https://github.com/viguza/homebridge-imou/issues/new/choose).
 
-Add the following to your Homebridge `config.json` file:
+## Something not working?
 
-```json
-{
-  "platforms": [
-    {
-      "platform": "Imou",
-      "name": "Imou",
-      "cameras": [
-        {
-          "deviceName": "Garage",
-          "serial": "ABCD1234567890",
-          "username": "admin",
-          "code": "L2AB34CD"
-        }
-      ]
-    }
-  ]
-}
-```
+<details>
+<summary><b>The camera isn't found</b></summary>
 
-### Configuration Options
+Check the serial number: the log lists the cameras that did answer. Homebridge and the camera have to be on the same network, not a guest one or another VLAN, and Docker needs host networking. [More about this](docs/troubleshooting.md#camera-not-found).
+</details>
 
-| Option | Type | Required | Description |
-|--------|------|----------|-------------|
-| `platform` | string | Yes | Must be "Imou" |
-| `name` | string | No | Platform name (default: "Imou") |
-| `cameras` | array | No | Array of camera configurations |
+<details>
+<summary><b>There's no video</b></summary>
 
-### Camera Configuration
+The log says why. Usually the safety code is wrong (uppercase and lowercase matter), or the camera has RTSP turned off. [More about this](docs/troubleshooting.md#camera-not-showing-video).
+</details>
 
-| Option | Type | Required | Description |
-|--------|------|----------|-------------|
-| `serial` | string | Yes | Camera serial number, from its label. The camera is found on your network with it |
-| `username` | string | Yes | Camera username (usually "admin") |
-| `code` | string | Yes | Camera safety code, from its label |
-| `deviceName` | string | No | Name in the Home app. Leave it empty to use the camera's model. You can also rename it in the Home app |
-| `dualCamera` | boolean | No | Enable for cameras with two lenses. Each lens gets its own camera accessory, named "… - Camera 1" and "… - Camera 2" (default: false) |
-| `ip` | string | No | Advanced. Only if the camera can't be found, for example because it's on another network. See [Camera Not Found](#camera-not-found) |
-| `batteryPowered` | boolean | No | Advanced. Connects only while you're watching, so the battery isn't drained. Live view takes longer to start (default: false) |
+See [Troubleshooting](docs/troubleshooting.md) for everything else.
 
-Only the cameras you add are used.
+## Contributing
 
-## How Cameras Are Found
-
-Imou cameras answer the search that Dahua, who makes them, uses in its own tools: a UDP broadcast on port 37810. The plugin sends it on each of Homebridge's networks and picks the camera whose serial number matches. It searches again whenever a connection fails, so a camera that gets a new address from the router is found again on its own.
-
-The video then comes from the camera's RTSP stream, in Dahua's format:
-
-```text
-rtsp://admin:SAFETY_CODE@192.168.1.50:554/cam/realmonitor?channel=1&subtype=0
-```
-
-The second lens of a dual camera is `channel=2`.
-
-## Usage
-
-### In HomeKit
-1. Open the Home app on your iOS device
-2. Your Imou cameras will appear as accessories
-3. Tap on cameras to view live streams
-4. Set up automations and scenes as needed
-
-### Voice Control
-- "Hey Siri, show me the front door camera"
-
-## Troubleshooting
-
-### Common Issues
-
-#### Camera Not Found
-The search only reaches the network Homebridge is on. If the log says that no camera answered:
-- Check the serial number. The log lists the cameras that did answer
-- Connect the camera and Homebridge to the same network, not to a guest one or another VLAN
-- In Docker, use host networking
-
-If it still doesn't appear, reserve an address for the camera in your router and enter it as `ip`.
-
-#### Camera Not Showing Video
-- "the camera rejected the safety code": check `code` in the plugin settings, including uppercase and lowercase. If you set a device password in Imou Life, try that one
-- "isn't offering RTSP": turn on RTSP or ONVIF in the Imou Life app, if your model has it
-- Check that the camera is on and connected to the network
-- To check the camera itself, open the RTSP URL above in [VLC](https://www.videolan.org) as a network stream
-
-The plugin keeps trying a camera it can't reach, and says why once in the log (`Can't connect to …, will keep trying`).
-
-#### "streams HEVC video, which HomeKit can't play"
-HomeKit live view only plays H.264. Some cameras stream H.265/HEVC, so the plugin converts their live view to H.264 with ffmpeg. This works, but uses noticeably more CPU than passing H.264 through, which can matter on a Raspberry Pi or with several cameras. If the Imou Life app lets you set the camera's video encoding to H.264, doing so avoids the conversion
-
-#### "The bundled ffmpeg from ffmpeg-for-homebridge is missing"
-The plugin ships ffmpeg through the `ffmpeg-for-homebridge` package, which downloads it in an npm install script. Newer npm versions can skip install scripts unless they're approved, leaving the plugin without its ffmpeg. If this warning appears:
-- The plugin falls back to a system-installed `ffmpeg` if there is one (a warning). With no ffmpeg at all (an error), live view and snapshots won't work
-- To restore the bundled ffmpeg, run this from your Homebridge storage folder (usually `/var/lib/homebridge`, or `~/.homebridge`), then restart Homebridge:
-  ```bash
-  npm install @viguza/homebridge-imou --allow-scripts=ffmpeg-for-homebridge
-  ```
-- Or install ffmpeg on the system (for example `sudo apt install ffmpeg` or `brew install ffmpeg`)
-
-#### Live View or Snapshots Are Slow to Appear
-The plugin keeps a stream open to each plug-in camera so live view and snapshots can start right away. For the first few seconds after a restart or a camera reconnecting, they have to wait for the camera instead.
-
-If the connection drops, an open live view closes and has to be reopened, and the plugin reconnects on its own. If the camera also streams to an NVR or another app over RTSP and one of them stops working, the camera may have reached its connection limit. Please report the model if that happens.
-
-Cameras with `batteryPowered` don't get this, since a permanent connection would drain them. For those, each view waits for the camera to connect and send its next full picture.
-
-Staying connected uses constant local network traffic, typically a few Mbps per camera. It doesn't use your internet connection.
-
-### Debug Mode
-
-Enable debug mode for detailed logging:
-
-1. Open Homebridge UI
-2. Go to the plugin settings
-3. Enable "Debug" mode
-4. Check the logs for detailed information
-
-### Getting Help
-
-1. Check the [Issues](https://github.com/viguza/homebridge-imou/issues) page
-2. Search for existing solutions
-3. Create a new issue with:
-   - Camera model
-   - Configuration (without the safety code)
-   - Error logs (camera usernames and safety codes in RTSP URLs are masked as `***:***` in the plugin's logs, but still review logs before sharing them)
-   - Steps to reproduce
-
-## Development
-
-### Building from Source
-
-```bash
-git clone https://github.com/viguza/homebridge-imou.git
-cd homebridge-imou
-npm install
-npm run build
-```
-
-### Running Tests
-
-```bash
-npm test
-```
-
-### Contributing
-
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup and pull request process, and [SECURITY.md](SECURITY.md) to report a vulnerability privately. This project follows a [Code of Conduct](CODE_OF_CONDUCT.md).
+Bug reports, fixes and new device support are all welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to get started. To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 
 The streaming code follows [homebridge-ezviz](https://github.com/viguza/homebridge-ezviz), so fixes can be shared between the two plugins.
 
-## Changelog
-
-See [CHANGELOG.md](CHANGELOG.md) for version history and updates.
+If the plugin is useful to you, a ⭐ helps others find it. You can also [sponsor it on GitHub](https://github.com/sponsors/viguza) or [through PayPal](https://paypal.me/viguza).
 
 ## Disclaimer
 
-⚠️ **Important Warnings**:
+This is an independent project, not affiliated with or endorsed by Imou, Dahua, Apple or Homebridge. Imou has no public documentation for finding its cameras on the network, so a change on their side can break the plugin.
 
-- There is no official documentation for how Imou cameras are found on the network, so the search is based on the one Dahua's own tools use. If Imou changes something, this plugin might break.
-- This plugin is tested with a limited number of cameras. It may not cover every single Imou camera.
-- The safety code is stored as plain text in Homebridge's `config.json`, like any plugin's settings.
-- Use this plugin at your own risk.
-- This plugin is not officially affiliated with Imou.
-
-## License
-
-This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
-
-## Support
-
-If you find this plugin helpful, please consider:
-
-- ⭐ Starring the repository
-- 🐛 Reporting bugs and issues
-- 💡 Suggesting new features
-- 💰 [Supporting the project](https://paypal.me/viguza)
-
----
-
-**Made with ❤️ for the Homebridge community**
+Licensed under the [Apache License 2.0](LICENSE).
