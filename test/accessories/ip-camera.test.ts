@@ -26,7 +26,7 @@ import { IPCamera } from '../../src/accessories/ip-camera.js';
 import { FakeAccessory, FakeCameraController, makeFakePlatform } from '../test-utils/fake-hap.js';
 
 const camera: Camera = {
-  name: 'Garage', serial: 'ABC1234567', channel: 1, batteryPowered: false, urlAt: (ip) => `rtsp://${ip}`,
+  name: 'Garage', serial: 'ABC1234567', batteryPowered: false, urlAt: (ip) => `rtsp://${ip}`,
 };
 
 function configure(accessory: FakeAccessory, settings: Partial<Camera> = {}): IPCamera {

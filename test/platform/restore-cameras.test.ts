@@ -11,11 +11,16 @@ jest.mock('../../src/accessories/ip-camera.js', () => ({
 jest.mock('../../src/utils/ffmpeg.js', () => ({ checkFfmpegAvailability: jest.fn(async () => undefined) }));
 
 import { ImouPlatform } from '../../src/platform.js';
+import type { FoundCamera } from '../../src/utils/discovery.js';
 
 const serialOf = (name: string) => `SERIAL${name.toUpperCase()}`;
-const camera = (name: string, other: object = {}) => ({ name, serial: serialOf(name), code: 'L2AB34CD', ...other });
+const camera = (name: string, other: object = {}) => ({ deviceName: name, serial: serialOf(name), username: 'admin', code: 'L2AB34CD', ...other });
 
-function launch(config: object, cachedNames: string[] = []) {
+const notFound = async (): Promise<FoundCamera> => {
+  throw new Error('not found');
+};
+
+function launch(config: object, cachedNames: string[] = [], find: () => Promise<FoundCamera> = notFound) {
   const handlers: Record<string, () => void> = {};
   const log = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
   const api = {
@@ -30,6 +35,7 @@ function launch(config: object, cachedNames: string[] = []) {
     unregisterPlatformAccessories: jest.fn(),
   };
   const platform = new ImouPlatform(log as never, config as never, api as never);
+  Object.assign(platform.discovery, { find });
   cachedNames.forEach((name) => platform.configureAccessory({ displayName: name, UUID: `imou:${serialOf(name)}:1` } as never));
   handlers.didFinishLaunching();
   return { log, api };
@@ -71,10 +77,29 @@ describe('ImouPlatform', () => {
     expect(api.unregisterPlatformAccessories).not.toHaveBeenCalled();
   });
 
-  it('skips a repeated camera, but not another channel of it', () => {
-    const { log } = launch({ cameras: [camera('Garage'), camera('Garage'), camera('Garage', { channel: 2 })] });
-    expect(cameras).toHaveLength(2);
-    expect(log.error).toHaveBeenCalledTimes(1);
+  it('skips a repeated camera', () => {
+    const { log } = launch({ cameras: [camera('Garage'), camera('Garage')] });
+    expect(cameras).toHaveLength(1);
+    expect(log.error).toHaveBeenCalledWith('Camera Garage skipped: another one has the same serial number');
+  });
+
+  it('names a new camera after its model when it has no name', async () => {
+    const find = jest.fn(async () => ({ serial: serialOf('Garage'), ip: '10.0.0.2', model: 'IPC-F42' }));
+    const { api } = launch({ cameras: [camera('Garage', { deviceName: '' })] }, [], find);
+    await new Promise(process.nextTick);
+    expect(cameras.map(({ name }) => name)).toEqual(['Imou IPC-F42']);
+    expect(api.registerPlatformAccessories.mock.calls[0][2]).toMatchObject([{ displayName: 'Imou IPC-F42' }]);
+  });
+
+  it('names it after its serial number if it can\'t be found', async () => {
+    launch({ cameras: [camera('Garage', { deviceName: undefined })] });
+    await new Promise(process.nextTick);
+    expect(cameras.map(({ name }) => name)).toEqual([`Imou ${serialOf('Garage')}`]);
+  });
+
+  it('keeps the name of a known camera that has none in the settings', () => {
+    launch({ cameras: [camera('Garage', { deviceName: '' })] }, ['Garage']);
+    expect(cameras.map(({ name }) => name)).toEqual(['Garage']);
   });
 
   it.each([[{}], [{ cameras: null }], [{ cameras: [null] }]])('survives %j', (config) => {

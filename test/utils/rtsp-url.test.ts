@@ -1,6 +1,6 @@
 import { getRtspUrl } from '../../src/utils/rtsp-url.js';
 
-const base = { serial: 'ABC1234567890XY', code: 'L2AB34CD' };
+const base = { serial: 'ABC1234567890XY', username: 'admin', code: 'L2AB34CD' };
 const urlOf = (config: object) => getRtspUrl({ ...base, ...config }, '192.168.1.50');
 
 describe('getRtspUrl', () => {
@@ -8,9 +8,8 @@ describe('getRtspUrl', () => {
     expect(urlOf({})).toBe('rtsp://admin:L2AB34CD@192.168.1.50:554/cam/realmonitor?channel=1&subtype=0');
   });
 
-  test('uses every setting', () => {
-    const settings = { username: 'me', port: 8554, channel: 2, stream: 'sub' as const };
-    expect(urlOf(settings)).toBe('rtsp://me:L2AB34CD@192.168.1.50:8554/cam/realmonitor?channel=2&subtype=1');
+  test('uses the username', () => {
+    expect(urlOf({ username: 'me' })).toBe('rtsp://me:L2AB34CD@192.168.1.50:554/cam/realmonitor?channel=1&subtype=0');
   });
 
   test('escapes characters that would break the URL', () => {
@@ -18,6 +17,6 @@ describe('getRtspUrl', () => {
   });
 
   test('ignores stray spaces and settings left empty', () => {
-    expect(urlOf({ code: 'L2AB34CD ', username: '', port: undefined })).toEqual(urlOf({}));
+    expect(urlOf({ code: 'L2AB34CD ', username: '' })).toEqual(urlOf({}));
   });
 });
