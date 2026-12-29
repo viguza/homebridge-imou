@@ -3,6 +3,7 @@ import { EventEmitter, once } from 'events';
 import type { Logging } from 'homebridge';
 import { createServer, type Server } from 'net';
 import type { Readable } from 'stream';
+import type { CameraAddress } from './camera-address.js';
 import { bufferInput, cameraInput, explain, FFMPEG, lastLine, type StreamInfo } from './ffmpeg.js';
 import { readFragmentInfo, readVideoCodec } from './mp4-fragment.js';
 import { parseMp4Boxes, type Mp4Box } from './mp4-parser.js';
@@ -44,6 +45,7 @@ function listen(server: Server): Promise<number> {
 export class StreamBuffer {
   private readonly events = new EventEmitter();
   private process: ChildProcess | null = null;
+  private connecting = false;
   private stopped = false;
   private retryTimer?: NodeJS.Timeout;
   private retryDelay = RETRY_DELAY_MS;
@@ -58,7 +60,7 @@ export class StreamBuffer {
   private lastFrameAt = 0;
 
   constructor(
-    private readonly url: string,
+    private readonly address: CameraAddress,
     private readonly name: string,
     private readonly log: Logging,
   ) {
@@ -71,7 +73,12 @@ export class StreamBuffer {
   }
 
   start(): void {
-    this.connect().catch((error) => this.log.error(`${this.name}: ${(error as Error).message}`));
+    this.connecting = true;
+    this.connect().catch((error) => {
+      if (!this.stopped) {
+        this.reconnectLater((error as Error).message);
+      }
+    });
   }
 
   stop(): void {
@@ -99,7 +106,7 @@ export class StreamBuffer {
    * wait for, and fails if the camera didn't respond: trying it again wouldn't help.
    */
   async waitUntilReady(): Promise<boolean> {
-    if (this.isReady() || !this.process || this.frames.length) {
+    if (this.isReady() || !this.connecting) {
       return this.isReady();
     }
     const [ready] = await once(this.events, 'settled', { signal: AbortSignal.timeout(READY_TIMEOUT_MS) }).catch(() => [false]);
@@ -152,6 +159,7 @@ export class StreamBuffer {
 
   private reset(): void {
     this.process = null;
+    this.connecting = false;
     this.ftyp = null;
     this.moov = null;
     this.frames = [];
@@ -163,6 +171,7 @@ export class StreamBuffer {
   }
 
   private async connect(): Promise<void> {
+    const url = await this.address.getUrl();
     let ffmpeg: ChildProcess | null = null;
     const server = createServer((socket) => {
       server.close();
@@ -180,7 +189,7 @@ export class StreamBuffer {
       '-hide_banner',
       // Time frames by when they arrive: some cameras' clocks jump, and ffmpeg then aborts.
       '-use_wallclock_as_timestamps', '1',
-      ...cameraInput(this.url, 10),
+      ...cameraInput(url, 10),
       '-map', '0:v:0', '-c:v', 'copy',
       // Sound can be in a format mp4 doesn't take, and arrives unevenly.
       '-map', '0:a:0?', '-c:a', 'aac', '-ac', '1', '-ar', '16000', '-b:a', '32k', '-af', 'aresample=async=1',
@@ -222,6 +231,7 @@ export class StreamBuffer {
   private reconnectLater(reason: string): void {
     const wasHealthy = this.lastFrameAt - this.firstFrameAt >= HEALTHY_AFTER_MS;
     this.reset();
+    this.address.recheck();
     if (wasHealthy) {
       this.log.debug(`${this.name} disconnected, reconnecting: ${reason}`);
     } else if (reason !== this.lastProblem) {
@@ -272,6 +282,7 @@ export class StreamBuffer {
       this.lastFrameAt = Date.now();
       if (!this.firstFrameAt) {
         this.firstFrameAt = this.lastFrameAt;
+        this.connecting = false;
         this.retryDelay = RETRY_DELAY_MS;
         this.lastProblem = '';
         this.log.info(`Connected to ${this.name}`);

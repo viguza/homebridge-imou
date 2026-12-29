@@ -2,7 +2,7 @@
   "pluginAlias": "Imou",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Add one entry per camera. The safety code is on the camera's label. See the [setup guide](https://github.com/viguza/homebridge-imou#setup).",
+  "headerDisplay": "Add one entry per camera, with the serial number and safety code from its label. The plugin finds it on your network. See the [setup guide](https://github.com/viguza/homebridge-imou#setup).",
   "schema": {
     "type": "object",
     "properties": {
@@ -16,9 +16,12 @@
           "properties": {
             "name": {
               "title": "Name", "type": "string", "required": true,
-              "description": "Shown in the Home app. Must be unique. Changing it later adds the camera to Home again as a new one."
+              "description": "The name it starts with in the Home app. You can rename it there."
             },
-            "ip": { "title": "IP address", "type": "string", "placeholder": "192.168.1.50", "required": true },
+            "serial": {
+              "title": "Serial number", "type": "string", "required": true,
+              "description": "On the camera's label, marked SN. It's also in the Imou Life app, in the camera's details."
+            },
             "code": {
               "title": "Safety code", "type": "string", "required": true,
               "description": "From the camera's label. Uppercase and lowercase matter. If you set a device password in Imou Life, try that one if the code fails."
@@ -26,6 +29,10 @@
             "batteryPowered": {
               "title": "Runs on battery", "type": "boolean", "default": false,
               "description": "Connects only while you're watching. Live view takes longer to start, but the battery isn't drained."
+            },
+            "ip": {
+              "title": "IP address", "type": "string",
+              "description": "Leave it empty unless the log says the camera can't be found, for example because it's on another network."
             },
             "username": { "title": "User name", "type": "string", "placeholder": "admin" },
             "port": { "title": "RTSP port", "type": "integer", "placeholder": "554", "minimum": 1, "maximum": 65535 },
@@ -52,14 +59,14 @@
       "type": "array",
       "items": [
         "cameras[].name",
-        "cameras[].ip",
+        "cameras[].serial",
         "cameras[].code",
         "cameras[].batteryPowered",
         {
           "type": "fieldset",
           "title": "Advanced",
           "expandable": true,
-          "items": ["cameras[].stream", "cameras[].username", "cameras[].port", "cameras[].channel"]
+          "items": ["cameras[].stream", "cameras[].ip", "cameras[].username", "cameras[].port", "cameras[].channel"]
         }
       ]
     }

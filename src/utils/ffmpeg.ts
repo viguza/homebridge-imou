@@ -61,7 +61,7 @@ export function explain(reason: string): string {
     return `${reason}. The camera is there but isn't offering RTSP. Turn on RTSP or ONVIF in the Imou Life app, if your model has it`;
   }
   if (/timed out|no route|unreachable/i.test(reason)) {
-    return `${reason}. Check that the camera is on and that its IP address hasn't changed`;
+    return `${reason}. Check that the camera is on and connected to the network`;
   }
   return reason;
 }
