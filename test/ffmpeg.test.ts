@@ -21,7 +21,7 @@ describe('errors', () => {
   it.each([
     ['Server returned 401 Unauthorized (authorization failed)', 'safety code'],
     ['Connection refused', 'Turn on RTSP'],
-    ['Connection timed out', 'IP address'],
+    ['Connection timed out', 'camera is on'],
   ])('explains "%s"', (reason, advice) => {
     expect(explain(reason)).toContain(advice);
   });

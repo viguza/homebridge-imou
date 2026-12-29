@@ -14,7 +14,7 @@ import {
   type StreamRequestCallback,
   type VideoInfo,
 } from 'homebridge';
-import type { Camera } from '../config.js';
+import type { CameraAddress } from './camera-address.js';
 import { cameraInput, canEncodeAudio, LiveView, probeStream, takePicture, type StreamInfo } from './ffmpeg.js';
 import { h264LevelName, h264ProfileName } from './h264.js';
 import { reservePort } from './rtp.js';
@@ -54,7 +54,8 @@ export class StreamingDelegate implements CameraStreamingDelegate {
 
   constructor(
     private readonly hap: HAP,
-    private readonly camera: Camera,
+    private readonly name: string,
+    private readonly address: CameraAddress,
     private readonly log: Logging,
     private readonly buffer?: StreamBuffer,
   ) {}
@@ -68,12 +69,12 @@ export class StreamingDelegate implements CameraStreamingDelegate {
     const startedAt = Date.now();
     this.takeSnapshot(request.width, request.height).then(
       (image) => {
-        this.log.debug(`${this.camera.name} snapshot took ${Date.now() - startedAt} ms`);
+        this.log.debug(`${this.name} snapshot took ${Date.now() - startedAt} ms`);
         callback(undefined, image);
       },
       (error) => {
         const { message } = error as Error;
-        this.log.error(`${this.camera.name} snapshot failed: ${message}`);
+        this.log.error(`${this.name} snapshot failed: ${message}`);
         callback(new Error(message));
       },
     );
@@ -86,12 +87,23 @@ export class StreamingDelegate implements CameraStreamingDelegate {
       return takePicture(keyframe, width, height);
     }
     // One connection for requests that arrive together, in a size that suits them all.
-    this.picture ??= takePicture(this.camera.url, 1920, 1080).finally(() => {
+    this.picture ??= this.connect((url) => takePicture(url, 1920, 1080)).finally(() => {
       this.picture = null;
     });
     const image = await this.picture;
     this.buffer?.retryNow();
     return image;
+  }
+
+  /** Uses the camera's URL, so that it's looked for again next time if that fails. */
+  private async connect<T>(use: (url: string) => Promise<T>): Promise<T> {
+    const url = await this.address.getUrl();
+    try {
+      return await use(url);
+    } catch (error) {
+      this.address.recheck();
+      throw error;
+    }
   }
 
   async prepareStream(request: PrepareStreamRequest, callback: PrepareStreamCallback): Promise<void> {
@@ -115,7 +127,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
   handleStreamRequest(request: StreamingRequest, callback: StreamRequestCallback): void {
     if (request.type === StreamRequestTypes.START) {
       this.startStream(request, callback).catch((error) => {
-        this.log.error(`${this.camera.name} live view failed: ${(error as Error).message}`);
+        this.log.error(`${this.name} live view failed: ${(error as Error).message}`);
         callback(error as Error);
       });
       return;
@@ -130,6 +142,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
   private async startStream({ sessionID, video, audio }: StartStreamRequest, callback: StreamRequestCallback): Promise<void> {
     const buffered = await this.buffer?.getInput() ?? null;
     const [info, audioEncoder] = await Promise.all([this.getStreamInfo(), canEncodeAudio()]);
+    const input = buffered ?? cameraInput(await this.address.getUrl(), 10);
     const session = this.sessions.get(sessionID);
     if (!session) {
       callback(new Error('Live view was closed before it started'));
@@ -140,15 +153,16 @@ export class StreamingDelegate implements CameraStreamingDelegate {
       // From the buffer, this also makes the frames since the last keyframe play at once,
       // so live view catches up instead of staying behind.
       '-use_wallclock_as_timestamps', '1',
-      ...(buffered ?? cameraInput(this.camera.url, 10)),
+      ...input,
       ...this.videoArgs(session, video, info.videoCodec, buffered !== null),
       ...(info.hasAudio && audioEncoder ? this.audioArgs(session, audio) : []),
     ];
-    session.liveView = new LiveView(args, this.camera.name, this.log, callback, () => {
+    session.liveView = new LiveView(args, this.name, this.log, callback, () => {
+      this.address.recheck();
       this.sessions.delete(sessionID);
       this.controller?.forceStopStreamingSession(sessionID);
     });
-    this.log.info(`${this.camera.name} live view started`);
+    this.log.info(`${this.name} live view started`);
   }
 
   private endSession(id: string): void {
@@ -156,7 +170,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
     this.sessions.delete(id);
     if (session?.liveView) {
       session.liveView.stop();
-      this.log.info(`${this.camera.name} live view stopped`);
+      this.log.info(`${this.name} live view stopped`);
     }
   }
 
@@ -166,7 +180,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
       return this.buffer.info;
     }
     if (!this.probed) {
-      this.probed = await probeStream(this.camera.url);
+      this.probed = await this.connect(probeStream);
     }
     return this.probed;
   }
@@ -187,7 +201,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
   private convertArgs({ width, height, fps, profile, level, max_bit_rate: bitrate }: VideoInfo, codec: string | null): string[] {
     if (!this.warnedAboutConversion) {
       this.warnedAboutConversion = true;
-      this.log.warn(`${this.camera.name} sends ${codec === 'hevc' ? 'H.265' : codec ?? 'unknown'} video, which has to be converted ` +
+      this.log.warn(`${this.name} sends ${codec === 'hevc' ? 'H.265' : codec ?? 'unknown'} video, which has to be converted ` +
         'for HomeKit and takes much more CPU. If the Imou Life app lets you, switch the camera to H.264.');
     }
     return [

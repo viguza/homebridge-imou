@@ -4,6 +4,7 @@
 
 ### Added
 
+- Cameras are set up with their serial number and safety code, and found on the local network
 - Live view with sound, and snapshots, over the camera's local RTSP stream
 - A stream buffer that keeps plug-in cameras connected, so live view and snapshots start from a picture already in memory
 - `batteryPowered`, to connect to a camera only while it's being watched

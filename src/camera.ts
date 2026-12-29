@@ -6,6 +6,8 @@ import {
   type PlatformAccessory,
 } from 'homebridge';
 import type { Camera } from './config.js';
+import { CameraAddress } from './utils/camera-address.js';
+import type { Discovery } from './utils/discovery.js';
 import { StreamBuffer } from './utils/stream-buffer.js';
 import { StreamingDelegate } from './utils/streaming-delegate.js';
 
@@ -14,18 +16,27 @@ export class ImouCamera {
   private readonly buffer?: StreamBuffer;
   private readonly delegate: StreamingDelegate;
 
-  constructor(api: API, log: Logging, accessory: PlatformAccessory, camera: Camera) {
+  constructor(api: API, log: Logging, accessory: PlatformAccessory, camera: Camera, discovery: Discovery) {
     const { hap } = api;
-    accessory.getService(hap.Service.AccessoryInformation)!
+    const information = accessory.getService(hap.Service.AccessoryInformation)!
       .setCharacteristic(hap.Characteristic.Manufacturer, 'Imou')
-      .setCharacteristic(hap.Characteristic.Model, 'Camera')
-      .setCharacteristic(hap.Characteristic.SerialNumber, accessory.UUID.slice(0, 8));
+      .setCharacteristic(hap.Characteristic.Model, accessory.context.model ?? 'Camera')
+      .setCharacteristic(hap.Characteristic.SerialNumber, camera.serial);
+
+    // Homebridge saves the context, so both are known right away after a restart.
+    const address = new CameraAddress(camera, discovery, log, accessory.context.ip, ({ ip, model }) => {
+      accessory.context.ip = ip;
+      if (model) {
+        accessory.context.model = model;
+        information.updateCharacteristic(hap.Characteristic.Model, model);
+      }
+    });
 
     // A permanent connection would drain a battery.
-    this.buffer = camera.batteryPowered ? undefined : new StreamBuffer(camera.url, camera.name, log);
+    this.buffer = camera.batteryPowered ? undefined : new StreamBuffer(address, camera.name, log);
     this.buffer?.start();
 
-    this.delegate = new StreamingDelegate(hap, camera, log, this.buffer);
+    this.delegate = new StreamingDelegate(hap, camera.name, address, log, this.buffer);
     const { H264Profile, H264Level, SRTPCryptoSuites } = hap;
     const controller = new hap.CameraController({
       cameraStreamCount: 2, // the fewest HomeKit accepts

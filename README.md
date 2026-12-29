@@ -6,6 +6,7 @@ See your Imou cameras in Apple's Home app, with [Homebridge](https://homebridge.
 
 - **Starts fast.** The plugin keeps each camera connected and remembers its latest picture, so live view doesn't wait for the camera.
 - **Local.** Video goes straight from the camera to Homebridge. There's no Imou account to enter and no cloud.
+- **No addresses to set up.** Cameras are found on your network by their serial number, even if the router gives them a new address.
 - **Sound** in live view, if the camera sends it.
 
 Motion alerts, HomeKit Secure Video and moving the camera aren't supported yet.
@@ -17,16 +18,11 @@ Motion alerts, HomeKit Secure Video and moving the camera aren't supported yet.
 
 ## Setup
 
-1. Give the camera a fixed IP address in your router.
-2. Find its **safety code**, on the camera's label.
-3. If the camera has an RTSP or ONVIF switch in the Imou Life app, turn it on.
-4. Check that it works: in [VLC](https://www.videolan.org), open this as a network stream, with your code and address:
+1. Find the **serial number** (SN) and the **safety code** on the camera's label.
+2. If the camera has an RTSP or ONVIF switch in the Imou Life app, turn it on.
+3. Install `@viguza/homebridge-imou` and add the camera in the plugin settings.
 
-   ```text
-   rtsp://admin:SAFETY_CODE@192.168.1.50:554/cam/realmonitor?channel=1&subtype=0
-   ```
-
-5. Install `@viguza/homebridge-imou` and add the camera in the plugin settings.
+Only the cameras you add are used.
 
 ## Settings
 
@@ -37,21 +33,36 @@ The Homebridge UI covers all of these. By hand, in `config.json`:
   "platform": "Imou",
   "name": "Imou",
   "cameras": [
-    { "name": "Garage", "ip": "192.168.1.50", "code": "SAFETY_CODE" }
+    { "name": "Garage", "serial": "ABCD1234567890", "code": "SAFETY_CODE" }
   ]
 }
 ```
 
 | Setting | Default | |
 |---|---|---|
-| `name` | required | Shown in Home. Must be unique. Changing it adds the camera again as a new one |
-| `ip` | required | The camera's address |
+| `name` | required | The name it starts with in Home |
+| `serial` | required | The serial number, from the label |
 | `code` | required | The safety code. Uppercase and lowercase matter |
 | `batteryPowered` | `false` | Connects only while you're watching, so the battery isn't drained. Live view starts more slowly |
 | `stream` | `"main"` | `"sub"` uses the low resolution video, for weak Wi-Fi |
+| `ip` | found automatically | Only if the camera can't be found, see below |
 | `username` | `"admin"` | |
 | `port` | `554` | |
 | `channel` | `1` | For recorders and cameras with more than one lens |
+
+## If a camera isn't found
+
+The search only reaches the network Homebridge is on. If the log says that no camera answered:
+
+- Check the serial number. The log lists the cameras that did answer.
+- Connect the camera and Homebridge to the same network, not to a guest one or another VLAN.
+- In Docker, use host networking.
+
+If it still doesn't appear, reserve an address for the camera in your router and enter it as `ip`. To check the camera itself, open this in [VLC](https://www.videolan.org) as a network stream:
+
+```text
+rtsp://admin:SAFETY_CODE@192.168.1.50:554/cam/realmonitor?channel=1&subtype=0
+```
 
 ## Good to know
 
