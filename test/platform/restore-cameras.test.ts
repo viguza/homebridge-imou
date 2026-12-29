@@ -1,7 +1,7 @@
-const cameras: { name: string }[] = [];
+const cameras: { name: string; lens?: number; urlAt: (ip: string) => string }[] = [];
 jest.mock('../../src/accessories/ip-camera.js', () => ({
   IPCamera: class {
-    constructor(_platform: unknown, _accessory: unknown, camera: { name: string }) {
+    constructor(_platform: unknown, _accessory: unknown, camera: (typeof cameras)[number]) {
       cameras.push(camera);
     }
 
@@ -20,7 +20,9 @@ const notFound = async (): Promise<FoundCamera> => {
   throw new Error('not found');
 };
 
-function launch(config: object, cachedNames: string[] = [], find: () => Promise<FoundCamera> = notFound) {
+type Cached = string | { displayName: string; UUID: string };
+
+function launch(config: object, cachedNames: Cached[] = [], find: () => Promise<FoundCamera> = notFound) {
   const handlers: Record<string, () => void> = {};
   const log = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
   const api = {
@@ -36,7 +38,9 @@ function launch(config: object, cachedNames: string[] = [], find: () => Promise<
   };
   const platform = new ImouPlatform(log as never, config as never, api as never);
   Object.assign(platform.discovery, { find });
-  cachedNames.forEach((name) => platform.configureAccessory({ displayName: name, UUID: `imou:${serialOf(name)}:1` } as never));
+  cachedNames.forEach((name) => platform.configureAccessory(
+    (typeof name === 'string' ? { displayName: name, UUID: `imou:${serialOf(name)}:1` } : name) as never,
+  ));
   handlers.didFinishLaunching();
   return { log, api };
 }
@@ -100,6 +104,38 @@ describe('ImouPlatform', () => {
   it('keeps the name of a known camera that has none in the settings', () => {
     launch({ cameras: [camera('Garage', { deviceName: '' })] }, ['Garage']);
     expect(cameras.map(({ name }) => name)).toEqual(['Garage']);
+  });
+
+  it('adds each lens of a dual camera', () => {
+    const { api } = launch({ cameras: [camera('Garage', { dualCamera: true })] });
+    expect(cameras.map(({ name }) => name)).toEqual(['Garage - Camera 1', 'Garage - Camera 2']);
+    expect(cameras.map(({ urlAt }) => urlAt('10.0.0.2'))).toEqual([
+      expect.stringContaining('channel=1&'),
+      expect.stringContaining('channel=2&'),
+    ]);
+    expect(api.registerPlatformAccessories.mock.calls.map((call) => call[2][0].UUID))
+      .toEqual([`imou:${serialOf('Garage')}:1`, `imou:${serialOf('Garage')}:2`]);
+  });
+
+  it('keeps the first lens in Home when a camera becomes dual', () => {
+    const { api } = launch({ cameras: [camera('Garage', { dualCamera: true })] }, ['Garage']);
+    expect(cameras.map(({ name }) => name)).toEqual(['Garage - Camera 1', 'Garage - Camera 2']);
+    expect(api.registerPlatformAccessories).toHaveBeenCalledTimes(1);
+    expect(api.unregisterPlatformAccessories).not.toHaveBeenCalled();
+  });
+
+  it('removes the second lens when a camera is no longer dual', () => {
+    const secondLens = { displayName: 'Garage - Camera 2', UUID: `imou:${serialOf('Garage')}:2` };
+    const { api } = launch({ cameras: [camera('Garage')] }, ['Garage', secondLens]);
+    expect(cameras.map(({ name }) => name)).toEqual(['Garage']);
+    expect(api.unregisterPlatformAccessories.mock.calls[0][2]).toMatchObject([{ displayName: 'Garage - Camera 2' }]);
+  });
+
+  it('names each lens after the model when it has no name', async () => {
+    const find = jest.fn(async () => ({ serial: serialOf('Garage'), ip: '10.0.0.2', model: 'IPC-S7X' }));
+    launch({ cameras: [camera('Garage', { deviceName: '', dualCamera: true })] }, [], find);
+    await new Promise(process.nextTick);
+    expect(cameras.map(({ name }) => name)).toEqual(['Imou IPC-S7X - Camera 1', 'Imou IPC-S7X - Camera 2']);
   });
 
   it.each([[{}], [{ cameras: null }], [{ cameras: [null] }]])('survives %j', (config) => {

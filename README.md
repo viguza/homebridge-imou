@@ -20,8 +20,9 @@ Motion alerts, HomeKit Secure Video and moving the camera aren't supported yet.
 - Imou IP cameras with RTSP support. Many plug-in models have it; battery ones often don't
 - Indoor and outdoor cameras
 - PTZ (Pan-Tilt-Zoom) cameras, for live view
+- Dual-lens cameras, with one camera in HomeKit per lens
 
-Tested with an Imou IPC-S7X. If you try it with another model, please [say how it went](https://github.com/viguza/homebridge-imou/issues).
+Tested with an Imou IPC-S7X, which has two lenses. If you try it with another model, please [say how it went](https://github.com/viguza/homebridge-imou/issues).
 
 ## Prerequisites
 
@@ -95,6 +96,7 @@ Add the following to your Homebridge `config.json` file:
 | `username` | string | Yes | Camera username (usually "admin") |
 | `code` | string | Yes | Camera safety code, from its label |
 | `deviceName` | string | No | Name in the Home app. Leave it empty to use the camera's model. You can also rename it in the Home app |
+| `dualCamera` | boolean | No | Enable for cameras with two lenses. Each lens gets its own camera accessory, named "… - Camera 1" and "… - Camera 2" (default: false) |
 | `ip` | string | No | Advanced. Only if the camera can't be found, for example because it's on another network. See [Camera Not Found](#camera-not-found) |
 | `batteryPowered` | boolean | No | Advanced. Connects only while you're watching, so the battery isn't drained. Live view takes longer to start (default: false) |
 
@@ -109,6 +111,8 @@ The video then comes from the camera's RTSP stream, in Dahua's format:
 ```text
 rtsp://admin:SAFETY_CODE@192.168.1.50:554/cam/realmonitor?channel=1&subtype=0
 ```
+
+The second lens of a dual camera is `channel=2`.
 
 ## Usage
 

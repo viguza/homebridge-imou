@@ -9,6 +9,8 @@ export interface DeviceConfig {
 /** A camera as written in config.json. Hand-edited, so nothing in it can be trusted. */
 export interface CameraConfig extends DeviceConfig {
   username: string;
+  /** The camera has two lenses, and each one gets its own accessory. */
+  dualCamera?: boolean;
   /** Set only if the camera can't be found by its serial number, for example on another network. */
   ip?: string;
   /** Connect only while someone is watching, so the battery isn't drained. */
@@ -17,9 +19,11 @@ export interface CameraConfig extends DeviceConfig {
 
 /** A camera that has been checked, with its defaults filled in. */
 export interface Camera {
-  /** The user's choice, or else the camera's model, or else "Imou" and its serial number. */
+  /** The user's choice, or else the camera's model, or else "Imou" and its serial number. A lens adds " - Camera 2". */
   name: string;
   serial: string;
+  /** Which lens of a dual camera this is, 1 or 2. Unset for a camera with one lens. */
+  lens?: number;
   /** Set only if the user chose to; otherwise the camera is found by its serial number. */
   ip?: string;
   /** The URL of its video when it's at this address. */
