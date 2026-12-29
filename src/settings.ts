@@ -1,5 +1,9 @@
-/** Name used for this platform in Homebridge's config.json. */
+/**
+ * This is the name of the platform that users will use to register the plugin in the Homebridge config.json
+ */
 export const PLATFORM_NAME = 'Imou';
 
-/** Must match `name` in package.json. */
+/**
+ * This must match the name of your plugin as defined the package.json `name` property
+ */
 export const PLUGIN_NAME = '@viguza/homebridge-imou';

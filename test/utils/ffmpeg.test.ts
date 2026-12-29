@@ -1,6 +1,5 @@
-import { describe, expect, it } from '@jest/globals';
-import { explain, lastLine, parseStreamInfo } from '../src/utils/ffmpeg.js';
-import { redactCredentials } from '../src/utils/sanitize.js';
+import { explain, lastLine, parseStreamInfo } from '../../src/utils/ffmpeg.js';
+import { redactCredentials } from '../../src/utils/sanitize.js';
 
 describe('parseStreamInfo', () => {
   it('finds the video format and sound', () => {
