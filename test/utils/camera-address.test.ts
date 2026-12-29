@@ -2,12 +2,12 @@ import type { Camera, CameraConfig } from '../../src/types/config.js';
 import { CameraAddress } from '../../src/utils/camera-address.js';
 import { getRtspUrl } from '../../src/utils/rtsp-url.js';
 
-const cameraOf = (config: CameraConfig & { name: string; serial: string }): Camera => ({
-  name: config.name, serial: config.serial, channel: 1, ip: config.ip, batteryPowered: false, urlAt: (ip) => getRtspUrl(config, ip),
+const cameraOf = (config: CameraConfig & { name: string }): Camera => ({
+  name: config.name, serial: config.serial, ip: config.ip, batteryPowered: false, urlAt: (ip) => getRtspUrl(config, ip),
 });
 
 describe('CameraAddress', () => {
-  const camera = { name: 'Garage', serial: 'ABC1234567', code: 'x' };
+  const camera = { name: 'Garage', serial: 'ABC1234567', username: 'admin', code: 'x' };
   const log = { info: jest.fn(), debug: jest.fn() };
   const create = (find: () => Promise<unknown>, known?: string, config: object = {}) => {
     const onFound = jest.fn();

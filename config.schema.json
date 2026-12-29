@@ -2,50 +2,56 @@
   "pluginAlias": "Imou",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Add one entry per camera, with the serial number and safety code from its label. The plugin finds it on your network. See the [setup guide](https://github.com/viguza/homebridge-imou#setup).",
+  "headerDisplay": "Instructions for setting up the config can be found on the [Github](https://github.com/viguza/homebridge-imou).",
   "schema": {
     "type": "object",
     "properties": {
-      "name": { "title": "Name", "type": "string", "default": "Imou", "required": true },
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "Imou",
+        "description": "You shouldn't need to change this."
+      },
       "cameras": {
         "title": "Cameras",
         "type": "array",
         "items": {
+          "title": "Camera Setup",
           "type": "object",
-          "title": "Camera",
           "properties": {
-            "name": {
-              "title": "Name", "type": "string", "required": true,
-              "description": "The name it starts with in the Home app. You can rename it there."
+            "deviceName": {
+              "title": "Device Name",
+              "description": "Optional. Leave it empty to use the camera's model. You can also rename it in the Home app.",
+              "type": "string"
             },
             "serial": {
-              "title": "Serial number", "type": "string", "required": true,
-              "description": "On the camera's label, marked SN. It's also in the Imou Life app, in the camera's details."
+              "title": "Device Serial",
+              "description": "The serial number (SN) is on the camera's label, and in the Imou Life app. The camera is found on your network with it.",
+              "type": "string",
+              "required": true
+            },
+            "username": {
+              "title": "Username",
+              "type": "string",
+              "default": "admin",
+              "required": true
             },
             "code": {
-              "title": "Safety code", "type": "string", "required": true,
-              "description": "From the camera's label. Uppercase and lowercase matter. If you set a device password in Imou Life, try that one if the code fails."
-            },
-            "batteryPowered": {
-              "title": "Runs on battery", "type": "boolean", "default": false,
-              "description": "Connects only while you're watching. Live view takes longer to start, but the battery isn't drained."
+              "title": "Safety Code",
+              "description": "The safety code is usually located on the camera's label. Uppercase and lowercase matter.",
+              "type": "string",
+              "required": true
             },
             "ip": {
-              "title": "IP address", "type": "string",
-              "description": "Leave it empty unless the log says the camera can't be found, for example because it's on another network."
+              "title": "IP Address",
+              "description": "Leave it empty unless the log says the camera can't be found, for example because it's on another network.",
+              "type": "string"
             },
-            "username": { "title": "User name", "type": "string", "placeholder": "admin" },
-            "port": { "title": "RTSP port", "type": "integer", "placeholder": "554", "minimum": 1, "maximum": 65535 },
-            "channel": {
-              "title": "Channel", "type": "integer", "placeholder": "1", "minimum": 1,
-              "description": "Only for recorders and cameras with more than one lens."
-            },
-            "stream": {
-              "title": "Video quality", "type": "string", "default": "main",
-              "oneOf": [
-                { "title": "Full quality", "enum": ["main"] },
-                { "title": "Low resolution (for weak Wi-Fi or a slow computer)", "enum": ["sub"] }
-              ]
+            "batteryPowered": {
+              "title": "Battery Powered",
+              "description": "Connects only while you're watching. Live view takes longer to start, but the battery isn't drained.",
+              "type": "boolean",
+              "default": false
             }
           }
         }
@@ -58,15 +64,15 @@
       "key": "cameras",
       "type": "array",
       "items": [
-        "cameras[].name",
+        "cameras[].deviceName",
         "cameras[].serial",
+        "cameras[].username",
         "cameras[].code",
-        "cameras[].batteryPowered",
         {
           "type": "fieldset",
           "title": "Advanced",
           "expandable": true,
-          "items": ["cameras[].stream", "cameras[].ip", "cameras[].username", "cameras[].port", "cameras[].channel"]
+          "items": ["cameras[].ip", "cameras[].batteryPowered"]
         }
       ]
     }
