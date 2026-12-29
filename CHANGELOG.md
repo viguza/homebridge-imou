@@ -1,9 +1,13 @@
 # Changelog
 
-## [0.1.0] - Unreleased
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
 
 ### Added
-
 - Cameras are set up with their serial number, username and safety code, like in homebridge-ezviz, and found on the local network
 - `deviceName` is optional: a camera without one is named after its model
 - `ip`, under Advanced, for a camera that can't be found on the network
@@ -11,3 +15,4 @@
 - A stream buffer that keeps plug-in cameras connected, so live view and snapshots start from a picture already in memory
 - `batteryPowered`, to connect to a camera only while it's being watched
 - H.265 cameras are converted to H.264 for HomeKit
+- Clear messages in the log when a camera can't be found or reached, saying what to check
