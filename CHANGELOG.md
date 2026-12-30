@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-29
+
+First release.
+
 ### Added
 - Cameras are set up with their serial number, username and safety code, like in homebridge-ezviz, and found on the local network
 - `deviceName` is optional: a camera without one is named after its model
