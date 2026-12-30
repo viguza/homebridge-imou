@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/homebridge/plugins/latest/assets/badges/@viguza/homebridge-imou.json&style=flat&logo=homebridge&logoColor=white&label=" alt="Certified by Homebridge"></a>
   <a href="https://www.npmjs.com/package/@viguza/homebridge-imou"><img src="https://img.shields.io/npm/v/%40viguza%2Fhomebridge-imou" alt="npm version"></a>
   <a href="https://www.npmjs.com/package/@viguza/homebridge-imou"><img src="https://img.shields.io/npm/d18m/%40viguza%2Fhomebridge-imou" alt="npm downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/%40viguza%2Fhomebridge-imou" alt="License"></a>
