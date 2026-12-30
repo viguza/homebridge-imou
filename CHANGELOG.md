@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-30
+
 ### Changed
 - The plugin is now called "Imou" in the Homebridge UI, instead of "Imou Homebridge Plugin"
+- `ffmpeg-for-homebridge` is now 2.2.3 or newer, which fixes a high-severity advisory in its `tar` dependency
+- The README shows the Certified by Homebridge badge
 
 ## [1.0.0] - 2026-12-29
 

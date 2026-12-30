@@ -2,7 +2,7 @@
   "name": "@viguza/homebridge-imou",
   "displayName": "Imou",
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": false,
   "description": "Homebridge plugin for Imou cameras: fast, local live view and snapshots in the Home app.",
   "author": "Victor Guzman",
@@ -59,7 +59,7 @@
     "typescript-eslint": "^8.79.0"
   },
   "dependencies": {
-    "ffmpeg-for-homebridge": "^2.2.2"
+    "ffmpeg-for-homebridge": "^2.2.3"
   },
   "allowScripts": {
     "ffmpeg-for-homebridge": true
