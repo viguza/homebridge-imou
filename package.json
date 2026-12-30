@@ -1,6 +1,6 @@
 {
   "name": "@viguza/homebridge-imou",
-  "displayName": "Imou Homebridge Plugin",
+  "displayName": "Imou",
   "type": "module",
   "version": "1.0.0",
   "private": false,

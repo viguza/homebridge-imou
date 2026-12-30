@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The plugin is now called "Imou" in the Homebridge UI, instead of "Imou Homebridge Plugin"
+
 ## [1.0.0] - 2026-12-29
 
 First release.
