@@ -21,7 +21,8 @@
   },
   "keywords": [
     "homebridge-plugin",
-    "imou"
+    "imou",
+    "supports-hap"
   ],
   "main": "dist/index.js",
   "publishConfig": {
