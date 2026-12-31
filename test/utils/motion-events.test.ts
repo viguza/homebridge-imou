@@ -121,7 +121,8 @@ describe('MotionEvents', () => {
     pulls = [motion('00000', true)];
     const seen: boolean[] = [];
     create().listen(1, (active) => seen.push(active));
-    await until(() => seen.length === 1);
+    // The next request has to be there to be cut off.
+    await until(() => requests.filter((name) => name === 'PullMessages').length === 2);
     server.closeAllConnections();
     await until(() => seen.length === 2);
     expect(seen).toEqual([true, false]);
