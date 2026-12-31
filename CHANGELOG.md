@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-30
+
 ### Added
 - `enableHksv`, to record plug-in cameras with HomeKit Secure Video, with sound and the seconds before the motion. H.264 cameras are recorded as they are, others are converted. Needs a home hub and an iCloud+ plan
 
