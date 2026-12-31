@@ -28,11 +28,11 @@ import { IPCamera } from '../../src/accessories/ip-camera.js';
 import { FakeAccessory, FakeCameraController, makeFakePlatform } from '../test-utils/fake-hap.js';
 
 const camera: Camera = {
-  name: 'Garage', serial: 'ABC1234567', batteryPowered: false, urlAt: (ip) => `rtsp://${ip}`,
+  name: 'Garage', serial: 'ABC1234567', username: 'admin', code: 'x', batteryPowered: false, urlAt: (ip) => `rtsp://${ip}`,
 };
 
-function configure(accessory: FakeAccessory, settings: Partial<Camera> = {}): IPCamera {
-  return new IPCamera(makeFakePlatform() as unknown as ImouPlatform, accessory as never, { ...camera, ...settings });
+function configure(accessory: FakeAccessory, settings: Partial<Camera> = {}, platform = makeFakePlatform()): IPCamera {
+  return new IPCamera(platform as unknown as ImouPlatform, accessory as never, { ...camera, ...settings });
 }
 
 const newCamera = (context: Record<string, unknown> = {}) => Object.assign(new FakeAccessory('Garage'), { context });
@@ -82,4 +82,32 @@ test('closes the connection when stopped', () => {
   const ipCamera = configure(newCamera());
   ipCamera.stop();
   expect(buffers[0].close).toHaveBeenCalled();
+});
+
+describe('motion', () => {
+  test('tells HomeKit about motion in front of its own lens', () => {
+    const accessory = newCamera();
+    const platform = makeFakePlatform();
+    const listen = jest.fn();
+    platform.getMotionEvents.mockReturnValue({ listen });
+    configure(accessory, { lens: 2 }, platform);
+
+    const [lens, onChange] = listen.mock.calls[0];
+    expect(lens).toBe(2);
+    onChange(true);
+    onChange(false);
+    const sensor = accessory.getService('MotionSensor')!;
+    expect(sensor.updates).toEqual([['MotionDetected', true], ['MotionDetected', false]]);
+    expect((accessory.controller as FakeCameraController).options).toMatchObject({ sensors: { motion: sensor } });
+  });
+
+  test('is left out for a battery camera, even if it had it before', () => {
+    const accessory = newCamera();
+    accessory.addService('MotionSensor');
+    const platform = makeFakePlatform();
+    configure(accessory, { batteryPowered: true }, platform);
+
+    expect(accessory.getService('MotionSensor')).toBeUndefined();
+    expect(platform.getMotionEvents).not.toHaveBeenCalled();
+  });
 });

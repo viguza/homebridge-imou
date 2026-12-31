@@ -4,7 +4,9 @@ import { checkFfmpegAvailability } from './utils/ffmpeg.js';
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings.js';
 import { ImouConfig, Camera, CameraConfig } from './types/config.js';
 import { Discovery } from './utils/discovery.js';
-import { getRtspUrl } from './utils/rtsp-url.js';
+import { MotionEvents } from './utils/motion-events.js';
+import { getRtspUrl, getUsername } from './utils/rtsp-url.js';
+import type { CameraAddress } from './utils/camera-address.js';
 
 const LABELS = { serial: 'serial number', code: 'safety code' };
 
@@ -22,6 +24,7 @@ export class ImouPlatform implements DynamicPlatformPlugin {
   public readonly accessories: Map<string, PlatformAccessory> = new Map();
   public readonly discovery = new Discovery();
   private readonly cameras: IPCamera[] = [];
+  private readonly motionEvents = new Map<string, MotionEvents>();
 
   constructor(
     public readonly log: Logging,
@@ -31,12 +34,25 @@ export class ImouPlatform implements DynamicPlatformPlugin {
     this.Service = api.hap.Service;
     this.Characteristic = api.hap.Characteristic;
     this.api.on('didFinishLaunching', () => this.didFinishLaunching());
-    this.api.on('shutdown', () => this.cameras.forEach((camera) => camera.stop()));
+    this.api.on('shutdown', () => {
+      this.cameras.forEach((camera) => camera.stop());
+      this.motionEvents.forEach((events) => events.stop());
+    });
   }
 
   /** Called by Homebridge for each accessory it remembers from the last run. */
   configureAccessory(accessory: PlatformAccessory): void {
     this.accessories.set(accessory.UUID, accessory);
+  }
+
+  /** The motion alerts of a camera. Its lenses share them, as the camera only allows a few connections. */
+  getMotionEvents(camera: Camera, address: CameraAddress): MotionEvents {
+    let events = this.motionEvents.get(camera.serial);
+    if (!events) {
+      events = new MotionEvents(camera.name, camera, () => address.getIp(), () => address.recheck(), this.log);
+      this.motionEvents.set(camera.serial, events);
+    }
+    return events;
   }
 
   private didFinishLaunching(): void {
@@ -124,6 +140,8 @@ export class ImouPlatform implements DynamicPlatformPlugin {
     return {
       name: name ? lensName(name, lens) : '',
       serial: this.readSerial(camera),
+      username: getUsername(camera),
+      code: camera.code.trim(),
       lens,
       ip: camera.ip?.trim() || undefined,
       urlAt: (ip) => getRtspUrl(camera, ip, lens),

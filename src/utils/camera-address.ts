@@ -20,8 +20,13 @@ export class CameraAddress {
 
   /** The URL of the camera's video. Fails if the camera has never been found. */
   async getUrl(): Promise<string> {
+    return this.camera.urlAt(await this.getIp());
+  }
+
+  /** The camera's address. Fails if the camera has never been found. */
+  async getIp(): Promise<string> {
     if (this.camera.ip) {
-      return this.camera.urlAt(this.camera.ip);
+      return this.camera.ip;
     }
     if (!this.confirmed) {
       try {
@@ -39,7 +44,7 @@ export class CameraAddress {
         this.log.debug(`${this.camera.name}: ${(error as Error).message}. Trying its last address, ${this.known}`);
       }
     }
-    return this.camera.urlAt(this.known!);
+    return this.known!;
   }
 
   /** Call when connecting has failed: the router may have given the camera another address. */

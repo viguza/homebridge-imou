@@ -41,7 +41,7 @@ Cameras need to be listed to appear in HomeKit. The serial number and safety cod
 | `deviceName` | string | No | Name in the Home app. Leave it empty to use the camera's model. You can also rename it in the Home app |
 | `dualCamera` | boolean | No | Enable for cameras with two lenses (e.g. IPC-S7X). Each lens gets its own camera accessory, named "… - Camera 1" and "… - Camera 2" (default: false) |
 | `ip` | string | No | Advanced. Only if the camera can't be found, for example because it's on another network. See [Camera Not Found](troubleshooting.md#camera-not-found) |
-| `batteryPowered` | boolean | No | Advanced. Connects only while you're watching, so the battery isn't drained. Live view takes longer to start (default: false) |
+| `batteryPowered` | boolean | No | Advanced. Connects only while you're watching, so the battery isn't drained. Live view takes longer to start, and there are no motion alerts (default: false) |
 
 Only the cameras you add are used.
 
@@ -56,5 +56,11 @@ rtsp://admin:SAFETY_CODE@192.168.1.50:554/cam/realmonitor?channel=1&subtype=0
 ```
 
 The second lens of a dual camera is `channel=2`.
+
+## Motion Alerts
+
+The plugin subscribes to the camera's own motion detection over ONVIF, on port 80 of the camera, with the same username and safety code. Nothing goes through Imou's cloud. How sensitive it is, and when it's on, is set in the Imou Life app.
+
+Some dual cameras, such as the IPC-S7X, don't say which lens saw the motion. Both lenses report it then, and you can turn off the notifications of either in the Home app.
 
 [← Back to the README](../README.md)

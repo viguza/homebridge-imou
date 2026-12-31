@@ -107,12 +107,14 @@ export function makeFakePlatform() {
     log: { info: jest.fn(), debug: jest.fn(), warn: jest.fn(), error: jest.fn() },
     Service: {
       AccessoryInformation: 'AccessoryInformation',
+      MotionSensor: 'MotionSensor',
     },
     Characteristic: {
       Manufacturer: 'Manufacturer',
       Model: 'Model',
       SerialNumber: 'SerialNumber',
       Name: 'Name',
+      MotionDetected: 'MotionDetected',
     },
     api: {
       updatePlatformAccessories: jest.fn(),
@@ -126,5 +128,6 @@ export function makeFakePlatform() {
       },
     },
     discovery: {},
+    getMotionEvents: jest.fn(() => ({ listen: jest.fn() })),
   };
 }
