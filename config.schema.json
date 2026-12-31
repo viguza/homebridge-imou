@@ -74,16 +74,21 @@
       "key": "cameras",
       "type": "array",
       "items": [
-        "cameras[].deviceName",
-        "cameras[].serial",
-        "cameras[].username",
-        "cameras[].code",
-        "cameras[].dualCamera",
         {
-          "type": "fieldset",
-          "title": "Advanced",
-          "expandable": true,
-          "items": ["cameras[].ip", "cameras[].batteryPowered"]
+          "type": "section",
+          "items": [
+            "cameras[].deviceName",
+            "cameras[].serial",
+            "cameras[].username",
+            "cameras[].code",
+            "cameras[].dualCamera",
+            {
+              "type": "fieldset",
+              "title": "Advanced",
+              "expandable": true,
+              "items": ["cameras[].ip", "cameras[].batteryPowered"]
+            }
+          ]
         }
       ]
     },
