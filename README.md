@@ -22,11 +22,12 @@ Imou cameras don't support Apple Home. This [Homebridge](https://homebridge.io/)
 
 - 📹 **Live view and snapshots that open right away.** The plugin keeps a stream ready for each plug-in camera, so there's no wait for it to connect.
 - 🚶 **Motion alerts.** Get notifications and run automations when a plug-in camera sees motion.
+- 🎥 **HomeKit Secure Video.** Record to iCloud when something moves, including the seconds before it did.
 - 🔊 **Sound.** Live view includes the camera's microphone.
 - 🔍 **Found by serial number.** No IP addresses to set up, even when the router gives a camera a new one.
 - 👀 **Dual-lens cameras.** Each lens appears as its own camera.
 - 🔋 **Battery cameras.** Connect only while you're watching, so the battery isn't drained.
-- 🔒 **Local only.** No Imou account to enter, and video never leaves your network.
+- 🔒 **Local only.** No Imou account to enter, and video never leaves your network, unless you turn on HomeKit Secure Video, which records to your iCloud.
 
 ## Quick start
 
@@ -64,7 +65,8 @@ Every setting is explained in [Configuration](docs/configuration.md).
 - Cameras must support **RTSP**. Without it there's no video, and many battery models don't have it.
 - Cameras that stream H.265 work too, but converting their video uses more CPU.
 - Motion alerts need **ONVIF** and motion detection turned on in the Imou Life app. Battery cameras don't have them, since staying connected would drain the battery.
-- HomeKit Secure Video, two-way audio and moving the camera aren't supported yet.
+- To record video, turn on **Enable HomeKit Secure Video**. It needs a home hub (HomePod or Apple TV) and an iCloud+ plan, and doesn't work with battery cameras.
+- Two-way audio and moving the camera aren't supported yet.
 
 Tested with an Imou IPC-S7X. If your model works, or doesn't, [let us know](https://github.com/viguza/homebridge-imou/issues/new/choose).
 

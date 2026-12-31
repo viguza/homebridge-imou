@@ -127,6 +127,7 @@ export function makeFakePlatform() {
         H264Level: { LEVEL3_1: 0, LEVEL3_2: 1, LEVEL4_0: 2 },
       },
     },
+    config: {} as { enableHksv?: unknown },
     discovery: {},
     getMotionEvents: jest.fn(() => ({ listen: jest.fn() })),
   };

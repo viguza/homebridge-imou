@@ -59,6 +59,12 @@
             }
           }
         }
+      },
+      "enableHksv": {
+        "title": "Enable HomeKit Secure Video",
+        "description": "Lets plug-in cameras record to iCloud when they see motion. Needs a home hub (HomePod or Apple TV) and an iCloud+ plan. Then choose what to record in each camera's settings in the Home app.",
+        "type": "boolean",
+        "default": false
       }
     }
   },
@@ -80,6 +86,7 @@
           "items": ["cameras[].ip", "cameras[].batteryPowered"]
         }
       ]
-    }
+    },
+    "enableHksv"
   ]
 }

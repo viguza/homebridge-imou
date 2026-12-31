@@ -23,6 +23,15 @@ The plugin keeps trying a camera it can't reach, and says why once in the log (`
 - Cameras with `batteryPowered` don't have motion alerts, since a permanent connection would drain them
 - With debug mode on, the log lists every event the camera sends
 
+## No Recordings
+HomeKit Secure Video needs all of these:
+- `enableHksv` turned on in the plugin settings, and Homebridge restarted
+- A home hub (HomePod or Apple TV) and an iCloud+ plan
+- Recording turned on for the camera in the Home app, under Recording Options
+- [Motion alerts](#no-motion-alerts), which start each recording. Battery cameras don't have them
+
+Cameras that stream H.265 are converted while they record, which uses more CPU. If a Raspberry Pi can't keep up, set the camera to H.264 in the Imou Life app, if it lets you.
+
 ## "streams HEVC video, which HomeKit can't play"
 HomeKit live view only plays H.264. Some cameras stream H.265/HEVC, so the plugin converts their live view to H.264 with ffmpeg. This works, but uses noticeably more CPU than passing H.264 through, which can matter on a Raspberry Pi or with several cameras. If the Imou Life app lets you set the camera's video encoding to H.264, doing so avoids the conversion
 
