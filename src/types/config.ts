@@ -22,6 +22,8 @@ export interface Camera {
   /** The user's choice, or else the camera's model, or else "Imou" and its serial number. A lens adds " - Camera 2". */
   name: string;
   serial: string;
+  username: string;
+  code: string;
   /** Which lens of a dual camera this is, 1 or 2. Unset for a camera with one lens. */
   lens?: number;
   /** Set only if the user chose to; otherwise the camera is found by its serial number. */

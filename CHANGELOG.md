@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-30
+
+### Added
+- Motion alerts for plug-in cameras. Each camera gets a motion sensor in the Home app, for notifications and automations. They come straight from the camera over ONVIF, on the local network
+- If a dual camera doesn't say which lens saw the motion, both lenses report it
+
 ## [1.0.1] - 2026-12-30
 
 ### Changed

@@ -47,6 +47,22 @@ export class IPCamera {
       this.platform.log.error(`Failed to start the stream buffer for ${camera.name}:`, error);
     });
 
+    // Following the alerts needs a permanent connection too.
+    const { MotionSensor } = this.platform.Service;
+    let motionService = this.accessory.getService(MotionSensor);
+    if (alwaysOn) {
+      motionService ??= this.accessory.addService(MotionSensor);
+      const { MotionDetected } = this.platform.Characteristic;
+      const service = motionService.setCharacteristic(MotionDetected, false);
+      this.platform.getMotionEvents(camera, address).listen(camera.lens ?? 1, (active) => {
+        this.platform.log.info(`${camera.name}: motion ${active ? 'detected' : 'ended'}`);
+        service.updateCharacteristic(MotionDetected, active);
+      });
+    } else if (motionService) {
+      this.accessory.removeService(motionService);
+      motionService = undefined;
+    }
+
     // Create streaming delegate
     const streamingDelegate = new StreamingDelegate(this.platform.api.hap, camera.name, address, this.platform.log, this.streamBuffer);
     this.streamingDelegate = streamingDelegate;
@@ -86,6 +102,8 @@ export class IPCamera {
           ],
         },
       },
+      // Links the sensor to the camera, so its notifications come with a picture.
+      sensors: motionService && { motion: motionService },
     };
 
     // Create and configure camera controller

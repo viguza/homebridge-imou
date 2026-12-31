@@ -16,6 +16,13 @@ If it still doesn't appear, reserve an address for the camera in your router and
 
 The plugin keeps trying a camera it can't reach, and says why once in the log (`Can't connect to …, will keep trying`).
 
+## No Motion Alerts
+- Turn on motion detection in the Imou Life app, and ONVIF if your model has a switch for it
+- "the camera rejected the safety code": check `code` in the plugin settings and restart Homebridge. The plugin doesn't try again on its own, since that could lock the camera
+- "can't receive motion alerts, will keep trying": the rest of the message says why
+- Cameras with `batteryPowered` don't have motion alerts, since a permanent connection would drain them
+- With debug mode on, the log lists every event the camera sends
+
 ## "streams HEVC video, which HomeKit can't play"
 HomeKit live view only plays H.264. Some cameras stream H.265/HEVC, so the plugin converts their live view to H.264 with ffmpeg. This works, but uses noticeably more CPU than passing H.264 through, which can matter on a Raspberry Pi or with several cameras. If the Imou Life app lets you set the camera's video encoding to H.264, doing so avoids the conversion
 

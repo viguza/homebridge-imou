@@ -53,7 +53,7 @@
             },
             "batteryPowered": {
               "title": "Battery Powered",
-              "description": "Connects only while you're watching. Live view takes longer to start, but the battery isn't drained.",
+              "description": "Connects only while you're watching. Live view takes longer to start and there are no motion alerts, but the battery isn't drained.",
               "type": "boolean",
               "default": false
             }

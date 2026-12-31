@@ -3,7 +3,8 @@ import { CameraAddress } from '../../src/utils/camera-address.js';
 import { getRtspUrl } from '../../src/utils/rtsp-url.js';
 
 const cameraOf = (config: CameraConfig & { name: string }): Camera => ({
-  name: config.name, serial: config.serial, ip: config.ip, batteryPowered: false, urlAt: (ip) => getRtspUrl(config, ip),
+  name: config.name, serial: config.serial, username: config.username, code: config.code,
+  ip: config.ip, batteryPowered: false, urlAt: (ip) => getRtspUrl(config, ip),
 });
 
 describe('CameraAddress', () => {
