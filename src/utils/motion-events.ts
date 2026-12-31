@@ -55,6 +55,9 @@ export function parseTime(xml: string): Date | null {
   return Number.isNaN(time) ? null : new Date(time);
 }
 
+/** Cameras number their second lens 1 (00001) or 100 (VideoSource100). */
+const toLens = (source: number) => (source < 100 ? source : Math.floor(source / 100)) + 1;
+
 /** Reads the events in a camera's answer that say whether something is happening. */
 export function parseEvents(xml: string): CameraEvent[] {
   const messages = xml.match(/<[\w-]+:NotificationMessage\b[\s\S]*?<\/[\w-]+:NotificationMessage>/g) ?? [];
@@ -77,7 +80,7 @@ export function parseEvents(xml: string): CameraEvent[] {
     return [{
       topic,
       source: sources.map(({ name, value }) => `${name}=${value}`).join(','),
-      lens: lens === undefined ? undefined : Number(lens) + 1,
+      lens: lens === undefined ? undefined : toLens(Number(lens)),
       active: /^(true|1)$/i.test(state.value),
     }];
   });

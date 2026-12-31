@@ -17,10 +17,13 @@ test('reads the camera\'s clock', () => {
 });
 
 test('reads events, and ignores those without a state', () => {
-  const xml = motion('00001', true) + message('tns1:Other', '', '<tt:SimpleItem Name="Text" Value="hello"/>') +
+  const xml = motion('00001', true) + motion('VideoSource000', true) + motion('VideoSource100', true) +
+    message('tns1:Other', '', '<tt:SimpleItem Name="Text" Value="hello"/>') +
     message('tns1:RuleEngine/CellMotionDetector/Motion', '<tt:SimpleItem Name="Rule" Value="R1"/>', '<tt:SimpleItem Name="IsMotion" Value="0"/>');
   expect(parseEvents(xml)).toEqual([
     { topic: 'tns1:VideoSource/MotionAlarm', source: 'Source=00001', lens: 2, active: true },
+    { topic: 'tns1:VideoSource/MotionAlarm', source: 'Source=VideoSource000', lens: 1, active: true },
+    { topic: 'tns1:VideoSource/MotionAlarm', source: 'Source=VideoSource100', lens: 2, active: true },
     { topic: 'tns1:RuleEngine/CellMotionDetector/Motion', source: 'Rule=R1', lens: undefined, active: false },
   ]);
   expect(parseEvents('not xml')).toEqual([]);
@@ -118,7 +121,8 @@ describe('MotionEvents', () => {
     pulls = [motion('00000', true)];
     const seen: boolean[] = [];
     create().listen(1, (active) => seen.push(active));
-    await until(() => seen.length === 1);
+    // The next request has to be there to be cut off.
+    await until(() => requests.filter((name) => name === 'PullMessages').length === 2);
     server.closeAllConnections();
     await until(() => seen.length === 2);
     expect(seen).toEqual([true, false]);

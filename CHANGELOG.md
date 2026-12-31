@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-31
+
+### Fixed
+- The settings form in the Homebridge UI showed a saved camera as empty, and added an empty camera when saving
+- Motion on the second lens of dual cameras that call it `VideoSource100` is now recognized as the second lens's
+
 ## [1.2.0] - 2026-12-30
 
 ### Added
