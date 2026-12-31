@@ -1,5 +1,9 @@
 // HAP-NodeJS is ESM-only, and no real connection to a camera is needed here.
 jest.mock('homebridge', () => ({
+  AudioBitrate: { VARIABLE: 0 },
+  AudioRecordingCodecType: { AAC_LC: 0 },
+  AudioRecordingSamplerate: { KHZ_32: 3 },
+  MediaContainerType: { FRAGMENTED_MP4: 0 },
   AudioStreamingCodecType: { AAC_ELD: 'AAC-eld' },
   AudioStreamingSamplerate: { KHZ_16: 16 },
   StreamRequestTypes: { START: 'start', STOP: 'stop' },
@@ -8,6 +12,7 @@ jest.mock('homebridge', () => ({
 jest.mock('../../src/utils/run.js', () => ({ run: jest.fn(async () => ({ stdout: Buffer.alloc(0), stderr: '' })) }));
 const buffers: Array<{ start: jest.Mock; close: jest.Mock }> = [];
 jest.mock('../../src/utils/hksv-prebuffer.js', () => ({
+  HKSV_PREBUFFER_LENGTH_MS: 4000,
   HksvPrebuffer: jest.fn().mockImplementation(() => {
     const buffer = { start: jest.fn(async () => undefined), close: jest.fn() };
     buffers.push(buffer);
@@ -110,4 +115,17 @@ describe('motion', () => {
     expect(accessory.getService('MotionSensor')).toBeUndefined();
     expect(platform.getMotionEvents).not.toHaveBeenCalled();
   });
+});
+
+test.each([
+  ['records when it is turned on', true, {}, true],
+  ['doesn\'t record unless asked to', undefined, {}, false],
+  ['doesn\'t record a battery camera', true, { batteryPowered: true }, false],
+])('%s', (_name, enableHksv, settings, records) => {
+  const accessory = newCamera();
+  const platform = makeFakePlatform();
+  platform.config.enableHksv = enableHksv;
+  configure(accessory, settings, platform);
+  const { recording } = (accessory.controller as FakeCameraController).options as { recording?: object };
+  expect(Boolean(recording)).toBe(records);
 });

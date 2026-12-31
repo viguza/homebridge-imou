@@ -1,9 +1,11 @@
 import {
-  AudioStreamingCodecType, AudioStreamingSamplerate,
-  type CameraControllerOptions, type PlatformAccessory,
+  AudioBitrate, AudioRecordingCodecType, AudioRecordingSamplerate,
+  AudioStreamingCodecType, AudioStreamingSamplerate, MediaContainerType,
+  type CameraController, type CameraControllerOptions, type PlatformAccessory,
 } from 'homebridge';
 import { StreamingDelegate } from '../utils/streaming-delegate.js';
-import { HksvPrebuffer } from '../utils/hksv-prebuffer.js';
+import { HKSV_PREBUFFER_LENGTH_MS, HksvPrebuffer } from '../utils/hksv-prebuffer.js';
+import { HksvRecordingDelegate } from '../utils/hksv-recording-delegate.js';
 import { CameraAddress } from '../utils/camera-address.js';
 import type { ImouPlatform } from '../platform.js';
 import type { Camera } from '../types/config.js';
@@ -15,6 +17,7 @@ import type { Camera } from '../types/config.js';
 export class IPCamera {
   private readonly streamingDelegate: StreamingDelegate;
   private readonly streamBuffer?: HksvPrebuffer;
+  private cameraController?: CameraController;
 
   constructor(
     private readonly platform: ImouPlatform,
@@ -104,12 +107,60 @@ export class IPCamera {
       },
       // Links the sensor to the camera, so its notifications come with a picture.
       sensors: motionService && { motion: motionService },
+      // Recording needs the buffer and the motion alerts, which battery cameras don't have.
+      recording: this.platform.config.enableHksv === true && streamBuffer
+        ? this.recordingOptions(camera.name, address, streamBuffer)
+        : undefined,
     };
 
     // Create and configure camera controller
     const cameraController = new this.platform.api.hap.CameraController(options);
+    this.cameraController = cameraController;
     streamingDelegate.controller = cameraController;
     accessory.configureController(cameraController);
+  }
+
+  private recordingOptions(name: string, address: CameraAddress, streamBuffer: HksvPrebuffer): CameraControllerOptions['recording'] {
+    const { H264Profile, H264Level } = this.platform.api.hap;
+    return {
+      options: {
+        prebufferLength: HKSV_PREBUFFER_LENGTH_MS,
+        mediaContainerConfiguration: {
+          type: MediaContainerType.FRAGMENTED_MP4,
+          fragmentLength: HKSV_PREBUFFER_LENGTH_MS,
+        },
+        video: {
+          type: 0, // VideoCodecType.H264, which the `homebridge` package doesn't export
+          parameters: {
+            profiles: [H264Profile.BASELINE, H264Profile.MAIN, H264Profile.HIGH],
+            levels: [H264Level.LEVEL3_1, H264Level.LEVEL3_2, H264Level.LEVEL4_0],
+          },
+          // HAP requires at least 1920x1080 and 1280x720 at 15fps, plus 24 or 30fps.
+          resolutions: [
+            [1920, 1080, 30],
+            [1920, 1080, 15],
+            [1280, 720, 30],
+            [1280, 720, 15],
+          ],
+        },
+        audio: {
+          codecs: [{
+            type: AudioRecordingCodecType.AAC_LC,
+            audioChannels: 1,
+            bitrateMode: AudioBitrate.VARIABLE,
+            samplerate: [AudioRecordingSamplerate.KHZ_32],
+          }],
+        },
+      },
+      delegate: new HksvRecordingDelegate(
+        () => address.getUrl(),
+        name,
+        this.platform.log,
+        () => Boolean(this.cameraController?.recordingManagement?.recordingManagementService
+          .getCharacteristic(this.platform.Characteristic.RecordingAudioActive).value),
+        streamBuffer,
+      ),
+    };
   }
 
   /** Closes everything the camera keeps open, for one that is being removed. */

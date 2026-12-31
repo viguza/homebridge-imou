@@ -35,4 +35,6 @@ export interface Camera {
 
 export interface ImouConfig extends PlatformConfig {
   cameras?: Array<CameraConfig>;
+  /** Records plug-in cameras with HomeKit Secure Video. */
+  enableHksv?: boolean;
 }
