@@ -62,6 +62,8 @@ The second lens of a dual camera is `channel=2`.
 
 The plugin subscribes to the camera's own motion detection over ONVIF, on port 80 of the camera, with the same username and safety code. Nothing goes through Imou's cloud. How sensitive it is, and when it's on, is set in the Imou Life app.
 
+Turn on motion detection itself in the camera's detection settings there, for each lens of a dual camera. The app has separate switches for human and vehicle detection, and some cameras, such as the IPC-S7X, only report those to Imou's app. What the app lists as a person or a vehicle may then not reach HomeKit.
+
 Some dual cameras, such as the IPC-S7X, don't say which lens saw the motion. Both lenses report it then, and you can turn off the notifications of either in the Home app.
 
 ## HomeKit Secure Video
