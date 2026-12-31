@@ -103,6 +103,7 @@ describe('motion', () => {
     onChange(false);
     const sensor = accessory.getService('MotionSensor')!;
     expect(sensor.updates).toEqual([['MotionDetected', true], ['MotionDetected', false]]);
+    expect(sensor.values.Name).toMatch(/. Motion$/);
     expect((accessory.controller as FakeCameraController).options).toMatchObject({ sensors: { motion: sensor } });
   });
 

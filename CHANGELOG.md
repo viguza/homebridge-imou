@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-31
+
+### Changed
+- Each camera's motion sensor now has a name in HomeKit, such as "Garage Motion"
+- The docs explain that motion detection has to be on in the Imou Life app for each lens, since some cameras only report people and vehicles to the app
+
 ## [1.2.1] - 2026-12-31
 
 ### Fixed

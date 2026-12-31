@@ -64,7 +64,7 @@ Every setting is explained in [Configuration](docs/configuration.md).
 - For battery cameras, turn on **Battery Powered**, under Advanced.
 - Cameras must support **RTSP**. Without it there's no video, and many battery models don't have it.
 - Cameras that stream H.265 work too, but converting their video uses more CPU.
-- Motion alerts need **ONVIF** and motion detection turned on in the Imou Life app. Battery cameras don't have them, since staying connected would drain the battery.
+- Motion alerts need **ONVIF** and **motion detection** turned on in the Imou Life app, for each lens of a dual camera. Human and vehicle detection aren't enough. Battery cameras don't have them, since staying connected would drain the battery.
 - To record video, turn on **Enable HomeKit Secure Video**. It needs a home hub (HomePod or Apple TV) and an iCloud+ plan, and doesn't work with battery cameras.
 - Two-way audio and moving the camera aren't supported yet.
 

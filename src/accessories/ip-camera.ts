@@ -55,8 +55,10 @@ export class IPCamera {
     let motionService = this.accessory.getService(MotionSensor);
     if (alwaysOn) {
       motionService ??= this.accessory.addService(MotionSensor);
-      const { MotionDetected } = this.platform.Characteristic;
-      const service = motionService.setCharacteristic(MotionDetected, false);
+      const { MotionDetected, Name } = this.platform.Characteristic;
+      const service = motionService
+        .setCharacteristic(Name, `${camera.name} Motion`)
+        .setCharacteristic(MotionDetected, false);
       this.platform.getMotionEvents(camera, address).listen(camera.lens ?? 1, (active) => {
         this.platform.log.info(`${camera.name}: motion ${active ? 'detected' : 'ended'}`);
         service.updateCharacteristic(MotionDetected, active);

@@ -17,7 +17,8 @@ If it still doesn't appear, reserve an address for the camera in your router and
 The plugin keeps trying a camera it can't reach, and says why once in the log (`Can't connect to …, will keep trying`).
 
 ## No Motion Alerts
-- Turn on motion detection in the Imou Life app, and ONVIF if your model has a switch for it
+- Turn on motion detection in the Imou Life app, for each lens of a dual camera, and ONVIF if your model has a switch for it. Human and vehicle detection [aren't enough](configuration.md#motion-alerts)
+- If the log says `motion detected` but the Home app doesn't notify you, check the camera's notification settings there, including the time and people conditions
 - "the camera rejected the safety code": check `code` in the plugin settings and restart Homebridge. The plugin doesn't try again on its own, since that could lock the camera
 - "can't receive motion alerts, will keep trying": the rest of the message says why
 - Cameras with `batteryPowered` don't have motion alerts, since a permanent connection would drain them
