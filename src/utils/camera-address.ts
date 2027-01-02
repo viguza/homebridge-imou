@@ -30,7 +30,7 @@ export class CameraAddress {
     }
     if (!this.confirmed) {
       try {
-        const found = await this.discovery.find(this.camera.serial);
+        const found = await this.discovery.find(this.camera.serial, this.known);
         if (found.ip !== this.known) {
           this.log.info(`Found ${this.camera.name} at ${found.ip}`);
         }

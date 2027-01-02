@@ -242,7 +242,7 @@ export class StreamingDelegate implements CameraStreamingDelegate {
       audioPort: audioPort,
       returnAudioPort: returnAudioPort,
       twoWayAudioPort: twoWayAudioPort,
-      rtpSplitter: new RtpSplitter(audioServerPort, returnAudioPort, twoWayAudioPort),
+      rtpSplitter: new RtpSplitter(audioServerPort, returnAudioPort, twoWayAudioPort, targetAddress),
       audioCryptoSuite: audioCryptoSuite,
       audioSRTP: Buffer.concat([audioSrtpKey, audioSrtpSalt]),
       audioSSRC: audioSSRC,

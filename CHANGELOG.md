@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Invalid network packets received during a live view are now ignored, and so are packets from any device other than the one watching
+- If another device on the network claims to be one of your cameras, the plugin stays with the camera as long as it answers from its last address, instead of connecting to whichever answers first
+- A malformed answer to the motion alerts can no longer keep Homebridge busy
+- Debug logs no longer include live view encryption keys
+
 ## [1.2.2] - 2026-12-31
 
 ### Changed
