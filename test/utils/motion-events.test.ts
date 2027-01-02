@@ -29,6 +29,17 @@ test('reads events, and ignores those without a state', () => {
   expect(parseEvents('not xml')).toEqual([]);
 });
 
+test.each([
+  '<a:NotificationMessage>', '<a:NotificationMessage', '<a:NotificationMessage><a:Topic ', '<a:Topic ',
+  '<a:Data>', '<a:SimpleItem ', 'UTCDateTime>', 'UTCDateTime>Year>', '<',
+])('a malformed answer made of %s is read quickly', (part) => {
+  const xml = '<a:NotificationMessage>' + part.repeat(256 * 1024 / part.length);
+  const startedAt = performance.now();
+  parseEvents(xml);
+  parseTime(xml);
+  expect(performance.now() - startedAt).toBeLessThan(1_000);
+});
+
 describe('MotionEvents', () => {
   const CODE = 'SECRET';
   let server: Server;

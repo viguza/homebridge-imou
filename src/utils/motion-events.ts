@@ -27,7 +27,9 @@ const SUBSCRIPTION_MINUTES = 10;
 const RENEW_AFTER_MS = 8 * 60_000;
 const MIN_RETRY_MS = 10_000;
 const MAX_RETRY_MS = 5 * 60_000;
-const MAX_RESPONSE_BYTES = 1024 * 1024;
+const MAX_RESPONSE_BYTES = 256 * 1024;
+// Events are about 1 KB. Searching a very long one could keep Homebridge busy for seconds.
+const MAX_EVENT_LENGTH = 8 * 1024;
 
 const EVENTS = 'http://www.onvif.org/ver10/events/wsdl';
 const WSS = 'http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss';
@@ -49,7 +51,7 @@ export function buildSecurity({ username, code }: Credentials, now: Date, nonce 
 
 /** Reads the camera's clock. Returns null if it doesn't say. */
 export function parseTime(xml: string): Date | null {
-  const utc = /UTCDateTime>([\s\S]*?)<\/[\w-]*:?UTCDateTime>/.exec(xml)?.[1] ?? '';
+  const utc = xml.split('UTCDateTime>', 2)[1]?.slice(0, 1000) ?? '';
   const read = (name: string) => Number(new RegExp(`${name}>(\\d+)<`).exec(utc)?.[1] ?? NaN);
   const time = Date.UTC(read('Year'), read('Month') - 1, read('Day'), read('Hour'), read('Minute'), read('Second'));
   return Number.isNaN(time) ? null : new Date(time);
@@ -60,12 +62,15 @@ const toLens = (source: number) => (source < 100 ? source : Math.floor(source / 
 
 /** Reads the events in a camera's answer that say whether something is happening. */
 export function parseEvents(xml: string): CameraEvent[] {
-  const messages = xml.match(/<[\w-]+:NotificationMessage\b[\s\S]*?<\/[\w-]+:NotificationMessage>/g) ?? [];
+  // Split rather than matched from start to end, which takes far too long if the ends are missing.
+  const messages = xml.split(/<[\w-]{1,40}:NotificationMessage\b/).slice(1)
+    .map((message) => message.split(':NotificationMessage>', 1)[0])
+    .filter((message) => message.length <= MAX_EVENT_LENGTH);
   return messages.flatMap((message) => {
-    const topic = /<[\w-]+:Topic\b[^>]*>\s*([^<\s]+)/.exec(message)?.[1];
+    const topic = /<[\w-]+:Topic\b[^<>]*>\s*([^<\s]+)/.exec(message)?.[1];
     const itemsIn = (section: string) => {
       const text = new RegExp(`<[\\w-]+:${section}>([\\s\\S]*?)</[\\w-]+:${section}>`).exec(message)?.[1] ?? '';
-      return (text.match(/<[\w-]+:SimpleItem\b[^>]*>/g) ?? []).map((item) => ({
+      return (text.match(/<[\w-]+:SimpleItem\b[^<>]*>/g) ?? []).map((item) => ({
         name: /\bName="([^"]*)"/.exec(item)?.[1] ?? '',
         value: /\bValue="([^"]*)"/.exec(item)?.[1] ?? '',
       }));
@@ -171,7 +176,7 @@ export class MotionEvents {
     const answer = await this.send(ip, '/onvif/event_service',
       `<CreatePullPointSubscription xmlns="${EVENTS}"><InitialTerminationTime>PT${SUBSCRIPTION_MINUTES}M</InitialTerminationTime>` +
       '</CreatePullPointSubscription>', `${EVENTS}/EventPortType/CreatePullPointSubscriptionRequest`);
-    const address = /<[\w-]+:Address\b[^>]*>\s*([^<\s]+)/.exec(answer)?.[1].replace(/&amp;/g, '&');
+    const address = /<[\w-]+:Address\b[^<>]*>\s*([^<\s]+)/.exec(answer)?.[1].replace(/&amp;/g, '&');
     if (!address) {
       throw new Error('the camera didn\'t accept the subscription');
     }
